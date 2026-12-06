@@ -1,4 +1,4 @@
-name: Ski Outlook v0.3 source preflight
+name: Ski Outlook v0.3 historical acquisition
 on:
   push:
     branches: ['ski-v030-source-preflight']
@@ -6,62 +6,89 @@ on:
 permissions:
   contents: read
 jobs:
-  source-contract:
+  acquire:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - name: Bounded keyless public endpoint contracts
+      - name: Resolve ERA5-Land and generate compact climatology
         run: |
           python3 - <<'PY'
-          import urllib.request, urllib.parse, json, math, datetime
-          points=[('stowe',44.53,-72.78,475,1105),('tremblant',46.21,-74.58,230,875),('brighton',42.54,-83.81,335,405),('boyne',45.16,-84.93,189,341)]
+          import urllib.request,urllib.parse,json,datetime as dt,math,statistics,time
+          from zoneinfo import ZoneInfo
+          P=[('stowe',44.53,-72.78,'America/New_York'),('tremblant',46.21,-74.58,'America/Toronto'),('brighton',42.54,-83.81,'America/Detroit'),('boyne',45.16,-84.93,'America/Detroit')]
           origin='https://dotsthewarlock.github.io'
-          count=0
-          def probe(name,host,path,q,section,fields,locations=1):
-              global count
-              count+=1
-              assert count<=14
-              url='https://'+host+path+'?'+urllib.parse.urlencode(q)
-              req=urllib.request.Request(url,headers={'Origin':origin,'User-Agent':'Ski-Outlook-public-contract/0.3','Accept':'application/json'})
-              try:
-                  with urllib.request.urlopen(req,timeout=25) as r:
-                      assert r.geturl().split('/')[2]==host
-                      cors=r.headers.get('Access-Control-Allow-Origin')
-                      raw=r.read(8*1024*1024+1)
-                      assert len(raw)<=8*1024*1024
-                      x=json.loads(raw)
-                  rows=x if isinstance(x,list) else [x]
-                  assert len(rows)==locations,(len(rows),locations)
-                  assert cors in ('*',origin),cors
-                  for y in rows:
-                      data=y[section];u=y[section+'_units'];t=data['time']
-                      assert 1<=len(t)<=10000
-                      assert all(a<b for a,b in zip(t,t[1:]))
-                      for k in fields:
-                          assert k in u and k in data,(k,list(data))
-                          assert len(data[k])==len(t)
-                          assert any(isinstance(v,(float,int)) and math.isfinite(v) for v in data[k]),k
-                      print(name,'PASS','grid',y.get('latitude'),y.get('longitude'),'elevation',y.get('elevation'),'records',len(t),'first',t[0],'last',t[-1],'units',json.dumps({k:u[k] for k in fields}),'CORS',cors,flush=True)
-                  return True
-              except Exception as e:
-                  print(name,'FAIL',type(e).__name__,str(e)[:400],flush=True)
-                  return False
-          allq={'latitude':','.join(str(p[1]) for p in points),'longitude':','.join(str(p[2]) for p in points),'timezone':'GMT'}
-          core=[]
-          for id,lat,lon,base,top in points:
-              q={'latitude':f'{lat},{lat}','longitude':f'{lon},{lon}','elevation':f'{base},{top}','timezone':'GMT','timeformat':'unixtime','forecast_days':3,'hourly':'temperature_2m,snow_depth'}
-              core.append(probe(id+'-elevation','api.open-meteo.com','/v1/forecast',q,'hourly',['temperature_2m','snow_depth'],2))
-          for model,fields in [('era5',['temperature_2m','snowfall','rain']),('era5_land',['snow_depth','wind_gusts_10m'])]:
-              q={**allq,'models':model,'start_date':'2006-01-01','end_date':'2006-01-03','hourly':','.join(fields),'timeformat':'unixtime'}
-              core.append(probe(model,'archive-api.open-meteo.com','/v1/archive',q,'hourly',fields,4))
-          fields=['temperature_2m_anomaly','precipitation_anomaly','snowfall_anomaly']
-          for model,section,days in [('ecmwf_ec46_ensemble_mean','weekly',46),('ecmwf_seas5_ensemble_mean','monthly',183)]:
-              q={**allq,'models':model,'forecast_days':days,section:','.join(fields)}
-              probe(model,'seasonal-api.open-meteo.com','/v1/seasonal',q,section,fields,4)
-          for model,group in [('gem_hrdps_continental',[points[1]]),('ncep_hrrr_conus',[points[0],points[2],points[3]])]:
-              q={'latitude':','.join(str(p[1]) for p in group),'longitude':','.join(str(p[2]) for p in group),'models':model,'forecast_days':2,'hourly':'temperature_2m,snowfall,rain','timezone':'GMT'}
-              probe(model,'api.open-meteo.com','/v1/forecast',q,'hourly',['temperature_2m','snowfall','rain'],len(group))
-          print('PROBE_HTTP_COUNT',count,flush=True)
-          print('CORE_CONTRACT', 'pass' if all(core) else 'fail',flush=True)
-          assert all(core),'Core historical/elevation contract incomplete'
+          units={'temperature_2m':'°C','rain':'mm','snowfall':'cm','snow_depth':'m'}
+          count=0; budget=0
+          def get(model,fields,start,end):
+              global count,budget
+              days=(end-start).days+1
+              cost=4*math.ceil(days/14)
+              assert count<42 and budget+cost<=2500
+              count+=1;budget+=cost
+              q=dict(latitude=','.join(str(p[1]) for p in P),longitude=','.join(str(p[2]) for p in P),models=model,start_date=str(start),end_date=str(end),hourly=','.join(fields),timezone='GMT',timeformat='unixtime')
+              url='https://archive-api.open-meteo.com/v1/archive?'+urllib.parse.urlencode(q)
+              req=urllib.request.Request(url,headers={'Origin':origin,'User-Agent':'Ski-Outlook-climatology/0.3'})
+              with urllib.request.urlopen(req,timeout=35) as r:
+                  assert r.geturl().split('/')[2]=='archive-api.open-meteo.com'
+                  assert r.headers.get('Access-Control-Allow-Origin') in ('*',origin)
+                  raw=r.read(8*1024*1024+1);assert len(raw)<=8*1024*1024
+              x=json.loads(raw);assert len(x)==4
+              for a in x:
+                  h=a['hourly'];t=h['time'];u=a['hourly_units']
+                  assert len(t)==days*24 and all(b-a==3600 for a,b in zip(t,t[1:]))
+                  for k in fields:
+                      assert u[k]==units[k] and len(h[k])==len(t)
+                      assert any(isinstance(v,(int,float)) and math.isfinite(v) for v in h[k]),k
+              print('ACQUIRED',model,start,end,'weighted_upper',cost,'total',budget,flush=True)
+              return x
+          get('era5_land',['snow_depth'],dt.date(2006,1,1),dt.date(2006,1,3))
+          print('ERA5_LAND_CORRECTED_PASS',flush=True)
+          # One sample per season and calendar-day window. Dates are fixed public
+          # climate acquisition windows, unrelated to private travel dates.
+          allrows={p[0]:{} for p in P}
+          def finite(v):return isinstance(v,(int,float)) and math.isfinite(v)
+          for year in range(2006,2026):
+              start=dt.date(year,10,28);end=dt.date(year+1,5,5)
+              time.sleep(8)
+              a=get('era5',['temperature_2m','rain','snowfall'],start,end)
+              time.sleep(8)
+              b=get('era5_land',['snow_depth'],start,end)
+              for j,(id,lat,lon,tz) in enumerate(P):
+                  h=a[j]['hourly'];l=b[j]['hourly'];assert h['time']==l['time']
+                  times=h['time'];local=[dt.datetime.fromtimestamp(t,dt.timezone.utc).astimezone(ZoneInfo(tz)) for t in times]
+                  by={}
+                  for i,d in enumerate(local):by.setdefault(d.date(),[]).append(i)
+                  daily={}
+                  for date,ix in by.items():
+                      if len(ix) not in (23,24,25) or local[ix[0]].hour!=0 or local[ix[-1]].hour!=23 or ix[-1]+1>=len(times):continue
+                      if not all(finite(h['temperature_2m'][i]) and finite(h['rain'][i+1]) and h['rain'][i+1]>=0 and finite(h['snowfall'][i+1]) and h['snowfall'][i+1]>=0 and finite(l['snow_depth'][i]) and l['snow_depth'][i]>=0 for i in ix):continue
+                      ski=[i for i in ix if 9<=local[i].hour<16];assert len(ski)==7
+                      thaw=sum(max(0,h['temperature_2m'][i]) for i in ix)
+                      rain=sum(h['rain'][i+1] for i in ski)
+                      good=int(rain<=2 and max(h['temperature_2m'][i] for i in ski)<=6 and thaw<=48)
+                      daily[date]=(good,sum(h['snowfall'][i+1] for i in ix),statistics.mean(l['snow_depth'][i] for i in ski)*100,thaw,int(min(h['temperature_2m'][i] for i in ix)<0<max(h['temperature_2m'][i] for i in ix)))
+                  d=dt.date(year,11,1)
+                  while d<=dt.date(year+1,4,30):
+                      if (d.month,d.day)!=(2,29):
+                          window=[daily.get(d+dt.timedelta(days=k)) for k in range(-3,4)]
+                          if all(v is not None for v in window):
+                              v=[statistics.mean(r[k] for r in window) for k in range(5)]
+                              allrows[id].setdefault(d.strftime('%m-%d'),[]).append(v)
+                      d+=dt.timedelta(days=1)
+              print('SEASON_COMPLETE',year,flush=True)
+          output={}
+          for id,rows in allrows.items():
+              assert len(rows)==181,(id,len(rows))
+              result={}
+              for date,v in sorted(rows.items()):
+                  assert len(v)>=15,(id,date,len(v))
+                  depths=sorted(r[2] for r in v)
+                  def quantile(p):
+                      f=p*(len(depths)-1);i=int(f)
+                      return depths[i]+(depths[min(i+1,len(depths)-1)]-depths[i])*(f-i)
+                  result[date]=[len(v),round(100*statistics.mean(r[0] for r in v)),round(statistics.mean(r[1] for r in v),1),round(statistics.median(depths),1),round(quantile(.1),1),round(quantile(.9),1),round(statistics.mean(r[3] for r in v),1),round(100*statistics.mean(r[4] for r in v))]
+              output[id]=result
+              # Exact compact public derived values; no private input or raw data.
+              print('CLIMATE_JSON '+id+' '+json.dumps(result,separators=(',',':'),allow_nan=False),flush=True)
+          print('ACQUISITION_COMPLETE',count,budget,flush=True)
           PY
