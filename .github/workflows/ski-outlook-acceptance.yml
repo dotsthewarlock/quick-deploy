@@ -75,7 +75,7 @@ jobs:
                   if r.request.url==url:return r.fulfill(body=source,content_type='text/html')
                   requests.append(r.request.url);r.abort()
               ctx.route('**/*',route)
-              ctx.add_init_script("Date.now=()=>Date.parse('2027-01-05T12:00:00Z')")
+              ctx.add_init_script("Date.now=()=>Date.parse('2027-01-05T18:00:00Z')")
               page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url)
               def panel():
                   page.locator('#import-panel').evaluate('(e)=>e.open=true')
