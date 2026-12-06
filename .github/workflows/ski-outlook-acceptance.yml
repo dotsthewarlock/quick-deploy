@@ -20,7 +20,7 @@ jobs:
       - name: Exact application and cheap preflight
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object ski-outlook/index.html)" = "7aaf0ab0def640c2c0a6480904d09b878f751d22"
+          test "$(git hash-object ski-outlook/index.html)" = "3626068ab4168ee8f86ce56cf88ea1b4f2ebee22"
           python - <<'PY'
           import pathlib,re,subprocess
           s=pathlib.Path('ski-outlook/index.html').read_text()
