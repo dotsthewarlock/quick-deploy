@@ -128,7 +128,7 @@ jobs:
               saved=page.evaluate('(k)=>localStorage.getItem(k)',key)
               assert 'private_extra' not in saved
               assert not requests
-              page.wait_for_function("document.getElementById('status').textContent.startsWith('Refresh completed')",timeout=30000)
+              page.wait_for_function("()=>document.getElementById('status').textContent.startsWith('Refresh completed')",timeout=30000)
               expected=page.evaluate('relevantJobs(plan).length')
               assert len(requests)==expected,(len(requests),expected)
               assert page.evaluate("async()=>[...(await cacheRead()).values()].filter(x=>x?.data).length")==expected
@@ -139,7 +139,7 @@ jobs:
               assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
               page.screenshot(path='/tmp/ski-smoke/dashboard-mobile.png')
               # Fresh reload, no duplicate retrieval even with legacy false.
-              count=len(requests);page.reload();page.evaluate('cacheReady');page.wait_for_function("document.getElementById('status').textContent.includes('0 requests')",timeout=15000);assert len(requests)==count
+              count=len(requests);page.reload();page.evaluate('cacheReady');page.wait_for_function("()=>document.getElementById('status').textContent.includes('0 requests')",timeout=15000);assert len(requests)==count
               # Settings owns all management and diagnostic content, with drafts retained on re-render.
               page.locator('#manage').click();expect(page.locator('#settings-dialog')).to_be_visible()
               assert page.locator('#workspace [data-editor]').count()==0 and page.locator('#workspace .detail-section').count()==0
@@ -180,7 +180,7 @@ jobs:
               with zipfile.ZipFile(z,'w',compression=zipfile.ZIP_DEFLATED) as a:a.writestr('plan.json',raw)
               page.locator('#file').set_input_files({'name':'plan.zip','mimeType':'application/zip','buffer':z.getvalue()})
               expect(page.locator('#workspace')).to_be_visible()
-              page.wait_for_function("document.getElementById('status').textContent.includes('0 requests')",timeout=15000)
+              page.wait_for_function("()=>document.getElementById('status').textContent.includes('0 requests')",timeout=15000)
               peer.close()
               page.evaluate("localStorage.setItem('unrelated-app-test','retain')")
               page.locator('#manage').click();page.locator('#delete-data').click();page.locator('#cancel-delete').click()
@@ -195,7 +195,7 @@ jobs:
               with page.expect_file_chooser() as fc:page.locator('#import-primary').click()
               fc.value.set_files({'name':'past.json','mimeType':'application/json','buffer':json.dumps(past).encode()})
               expect(page.locator('#overview')).to_contain_text('No upcoming trips')
-              page.wait_for_function("document.getElementById('status').textContent.includes('0 requests')",timeout=15000)
+              page.wait_for_function("()=>document.getElementById('status').textContent.includes('0 requests')",timeout=15000)
               assert len(requests)==count
               assert not errors,errors
               assert not bad,bad
