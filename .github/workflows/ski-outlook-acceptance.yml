@@ -127,7 +127,9 @@ jobs:
               assert page.locator('#groups .trip .sci-num').count()==6
               assert page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height']<=844
               assert all('/100' not in t and 'SCI' not in t and '%' not in t and 'away' not in t for t in page.locator('#groups .trip>details>summary').all_inner_texts())
-              assert page.evaluate("()=>[...document.querySelectorAll('.sci-num,.count>div')].every(x=>{const r=document.createRange();r.selectNodeContents(x);return r.getClientRects().length===1&&x.scrollWidth<=x.clientWidth})")
+              numeric=page.evaluate("""()=>[...document.querySelectorAll('#groups .trip>details>summary .sci-num,#groups .trip>details>summary .count>div')].filter(x=>x.getClientRects().length).map(x=>{const r=document.createRange();r.selectNodeContents(x);const box=x.getBoundingClientRect();return {text:x.textContent,rects:r.getClientRects().length,width:box.width,textWidth:r.getBoundingClientRect().width,nowrap:getComputedStyle(x).whiteSpace,scroll:x.scrollWidth,client:x.clientWidth}})""")
+              print('NUMERIC_LAYOUT',numeric)
+              assert len(numeric)==12 and all(x['rects']==1 and x['nowrap']=='nowrap' and x['textWidth']<=x['width']+1 and x['scroll']<=x['client']+1 for x in numeric),numeric
               assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
               page.screenshot(path='/tmp/ski-smoke/mobile.png',full_page=True)
               checks=page.evaluate("""()=>{let n=0;const e=(a,b)=>{if(a!==b)throw Error(a+' != '+b);n++};const g={resort_id:'stowe'},row={date:'2027-01-20',days:15,m:{score:80}},a={weekly:{received:Date.now(),rows:[{t:['2027-01-18'],a:[[2],[0],[-10]]}]}};
