@@ -20,7 +20,7 @@ jobs:
       - name: Exact application and cheap preflight
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object ski-outlook/index.html)" = "cd6f7f8ff3ce458df8166b209a3fe4713fc47fc4"
+          test "$(git hash-object ski-outlook/index.html)" = "32ee6d1ef7f90cb40168f73eaa871c7ed244b012"
           python - <<'PY'
           import pathlib,re,subprocess
           s=pathlib.Path('ski-outlook/index.html').read_text()
@@ -99,7 +99,7 @@ jobs:
               assert page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height']<=1688
               assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
               page.screenshot(path='/tmp/ski-smoke/mobile.png',full_page=True)
-              page.set_viewport_size({'width':1280,'height':900});expect(page.locator('#detail-pane')).to_be_visible();assert page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height']<=900;page.screenshot(path='/tmp/ski-smoke/desktop.png',full_page=True)
+              page.set_viewport_size({'width':1280,'height':900});expect(page.locator('#detail-pane')).to_be_visible();bottom=page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height'];print('DESKTOP_BOTTOM',bottom);assert bottom<=900, bottom;page.screenshot(path='/tmp/ski-smoke/desktop.png',full_page=True)
               page.locator('#groups .trip>details>summary').nth(2).click();assert page.evaluate("selectedTrip==='g2'");expect(page.locator('#detail-pane h2').first).to_have_text('Synthetic trip 3')
               page.emulate_media(color_scheme='dark');page.screenshot(path='/tmp/ski-smoke/dark.png',full_page=True)
               page.set_viewport_size({'width':320,'height':800});expect(page.locator('#detail-pane')).to_be_hidden();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path='/tmp/ski-smoke/compact-320.png',full_page=True)
@@ -124,7 +124,7 @@ jobs:
               assert page.evaluate("evidence.size===0")
               editor.get_by_text('Cancel edits',exact=True).click()
               expect(field).to_have_value('')
-              assert page.locator('#groups .trip').first.get_by_text('Promising weather signal',exact=True).count()==1
+              assert page.locator('#groups .trip').first.get_by_text('Promising in covered dates',exact=True).count()==1
               page.evaluate("()=>{evidence.set('g0',{os:'synthetic official',od:'2027-01-05',target:'2027-01-20',terrain:'unavailable',operation:'unavailable'});render()}")
               first=page.locator('#groups .trip').first
               assert first.locator('.trip-head .tone-bad').count()>=1
