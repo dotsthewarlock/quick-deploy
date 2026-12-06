@@ -1,0 +1,171 @@
+name: Ski Outlook isolated acceptance
+on:
+  push:
+    branches: ['ski-validate-v010']
+    paths: ['.github/workflows/ski-outlook-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exact application and cheap preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object ski-outlook/index.html)" = "18d0916af4dd6f583b1554107e8030fef404990c"
+          python - <<'PY'
+          import pathlib,re,subprocess
+          s=pathlib.Path('ski-outlook/index.html').read_text()
+          assert 'connect-src https://api.open-meteo.com https://ensemble-api.open-meteo.com;' in s
+          assert 'localStorage' not in s and 'sessionStorage' not in s
+          script=re.search(r'<script>([\s\S]*?)</script>',s).group(1)
+          pathlib.Path('/tmp/ski.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/ski.js'],check=True)
+          PY
+      - name: Maintained test dependencies
+        run: |
+          python -m venv /tmp/ski-validate
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          /tmp/ski-validate/bin/python -m pip check
+          echo /tmp/ski-validate/bin >> "$GITHUB_PATH"
+      - name: Dependency advisory check
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(['python','-m','pip','list','--format=json']))
+          q=[{'package':{'ecosystem':'PyPI','name':p['name']},'version':p['version']} for p in packages]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':q}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=45) as f: result=json.load(f)['results']
+          assert len(result)==len(q)
+          assert not [(p['name'],v['id']) for p,r in zip(packages,result) for v in r.get('vulns',[])], 'Advisories require applicability assessment'
+          PY
+      - name: Headless browser provisioning
+        run: |
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Synthetic browser acceptance
+        run: |
+          mkdir -p /tmp/ski-smoke
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          import json,io,zipfile,pathlib,urllib.parse
+          date='2027-01-08'
+          plan={'schema_version':'ski-trip-plan-1.0.0','resorts':[{'id':'brighton'}],'groups':[{'id':'synthetic','resort_id':'brighton','label':'Synthetic lesson','window_start':date,'window_end_inclusive':date,'ski_dates':[date],'status':'lessons_calendar_confirmed','lesson_local_time':{'start':'13:00','end':'15:00'}}]}
+          data=json.dumps(plan).encode()
+          def archive(method,name='plan.json',body=data):
+              b=io.BytesIO()
+              with zipfile.ZipFile(b,'w',compression=method) as z: z.writestr(name,body)
+              return b.getvalue()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':1100,'height':850})
+              errors=[]; requests=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.add_init_script("Date.now=()=>Date.parse('2027-01-05T12:00:00Z')")
+              def route(r):
+                  u=urllib.parse.urlparse(r.request.url)
+                  if u.scheme=='file': return r.continue_()
+                  assert u.hostname in ('api.open-meteo.com','ensemble-api.open-meteo.com'), u.hostname
+                  q=urllib.parse.parse_qs(u.query)
+                  assert q['latitude']==['42.54'] and q['longitude']==['-83.81']
+                  assert set(q)<=set(['latitude','longitude','hourly','timezone','timeformat','forecast_days','models','temporal_resolution'])
+                  assert 'synthetic' not in r.request.url.lower()
+                  requests.append(u.hostname)
+                  ensemble=u.hostname.startswith('ensemble')
+                  if ensemble: assert q['models']==['ncep_gefs_seamless'] and q['temporal_resolution']==['hourly']
+                  fields=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m']
+                  units=['°C','%','cm','mm','km/h']
+                  import datetime
+                  start=int(datetime.datetime(2027,1,5,tzinfo=datetime.timezone.utc).timestamp())
+                  times=[start+i*3600 for i in range(168)]
+                  hourly={'time':times}; hu={'time':'unixtime'}
+                  for j in range(20 if ensemble else 1):
+                      suffix=('_member%02d'% (j+1)) if ensemble else ''
+                      for k,unit,v in zip(fields,units,[-5,70,0,0 if j<15 else 3,15]):
+                          hourly[k+suffix]=[v]*len(times);hu[k+suffix]=unit
+                  r.fulfill(json={'hourly':hourly,'hourly_units':hu},headers={'Access-Control-Allow-Origin':'*'})
+              page.route('**/*',route)
+              page.goto(pathlib.Path('ski-outlook/index.html').resolve().as_uri())
+              expect(page.get_by_text('Synthetic demo',exact=True)).to_be_visible()
+              def upload(name,content):
+                  page.locator('#file').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':content})
+              for name,content in [('plan.json',data),('stored.zip',archive(zipfile.ZIP_STORED)),('deflated.zip',archive(zipfile.ZIP_DEFLATED))]:
+                  upload(name,content)
+                  expect(page.locator('#status')).to_have_text('Imported locally.')
+                  expect(page.get_by_role('heading',name='Synthetic lesson')).to_be_visible()
+              for content in [b'bad',archive(zipfile.ZIP_STORED,'../plan.json'),archive(zipfile.ZIP_STORED)[:-1]]:
+                  upload('invalid.zip',content)
+                  expect(page.locator('#status')).to_contain_text('Import rejected')
+                  expect(page.get_by_role('heading',name='Synthetic lesson')).to_be_visible()
+              assert requests==[]
+              assert page.evaluate("bounds(80,60,75,3).point") == 70
+              assert page.evaluate("bounds(null,60,null,3).low") == 30
+              assert page.evaluate("bounds(null,60,null,3).high") == 80
+              assert page.evaluate("bounds(null,null,null,3)") is None
+              assert page.evaluate("bounds(80,100,100,15).historical")
+              assert not page.evaluate("validDate('2027-02-30')")
+              assert page.evaluate("localDay(Date.parse('2027-01-08T02:00:00Z'),'America/Detroit')")=='2027-01-07'
+              page.get_by_role('button',name='Refresh weather').click()
+              expect(page.locator('#status')).to_contain_text('Refresh completed',timeout=30000)
+              expect(page.locator('#groups')).to_contain_text('75% (20/20 members)')
+              assert len(requests)==2
+              assert page.evaluate("metrics({...weather.get('brighton').ens,received:Date.now()-13*3600000},'2027-01-08','America/Detroit',null)") is None
+              page.screenshot(path='/tmp/ski-smoke/desktop.png',full_page=True)
+              page.set_viewport_size({'width':390,'height':844})
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
+              page.screenshot(path='/tmp/ski-smoke/mobile.png',full_page=True)
+              page.get_by_role('button',name='Reset demo').click()
+              expect(page.get_by_text('Synthetic demo',exact=True)).to_be_visible()
+              assert page.evaluate('weather.size===0 && evidence.size===0')
+              assert not errors,errors
+              browser.close()
+          print('SYNTHETIC_ACCEPTANCE=pass')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ski-synthetic-smoke
+          path: /tmp/ski-smoke
+          if-no-files-found: ignore
+  public-provider-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Bounded public endpoint contract probe (no trip data)
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.parse,json
+          fields=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m']
+          units=['°C','%','cm','mm','km/h']
+          for ensemble in (False,True):
+              host='ensemble-api.open-meteo.com' if ensemble else 'api.open-meteo.com'
+              q={'latitude':42.54,'longitude':-83.81,'hourly':','.join(fields),'timezone':'GMT','timeformat':'unixtime','forecast_days':16}
+              if ensemble:q.update(models='ncep_gefs_seamless',temporal_resolution='hourly')
+              url='https://'+host+'/v1/'+('ensemble' if ensemble else 'forecast')+'?'+urllib.parse.urlencode(q)
+              req=urllib.request.Request(url,headers={'Origin':'https://dotsthewarlock.github.io'})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  assert r.headers.get('Access-Control-Allow-Origin') in ('*','https://dotsthewarlock.github.io')
+                  raw=r.read(8*1024*1024+1); assert len(raw)<=8*1024*1024
+                  x=json.loads(raw)
+              h=x['hourly'];u=x['hourly_units'];t=h['time']
+              assert 24<=len(t)<=840 and all(b-a==3600 for a,b in zip(t,t[1:]))
+              suffixes=[k[len(fields[0]):] for k in h if k.startswith(fields[0]+'_member')] if ensemble else ['']
+              if ensemble and fields[0] in h:suffixes.append('')
+              assert len(suffixes)>=(10 if ensemble else 1) and len(suffixes)<=100
+              for s in suffixes:
+                  for k,unit in zip(fields,units):
+                      assert u.get(k+s,u.get(k))==unit,(k,s,u)
+                      assert len(h[k+s])==len(t)
+              print(host,'hourly records',len(t),'members',len(suffixes),'CORS verified')
+          PY
