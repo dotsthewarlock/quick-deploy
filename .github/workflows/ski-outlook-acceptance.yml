@@ -1,0 +1,142 @@
+name: Ski Outlook v0.3 post-publication acceptance
+on:
+  push:
+    branches: ['ski-validate-v030']
+    paths: ['.github/workflows/ski-outlook-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exact application and cheap preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object ski-outlook/index.html)" = "a16966661e40646546e01ac35779d3cd3164a44e"
+          python - <<'PY'
+          import pathlib,re,subprocess
+          s=pathlib.Path('ski-outlook/index.html').read_text()
+          assert 'connect-src https://api.open-meteo.com https://ensemble-api.open-meteo.com https://seasonal-api.open-meteo.com;' in s
+          assert 'localStorage' not in s and 'sessionStorage' not in s
+          script=re.search(r'<script>([\s\S]*?)</script>',s).group(1)
+          pathlib.Path('/tmp/ski.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/ski.js'],check=True)
+          PY
+      - name: Maintained test dependencies
+        run: |
+          python -m venv /tmp/ski-validate
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          /tmp/ski-validate/bin/python -m pip check
+          echo /tmp/ski-validate/bin >> "$GITHUB_PATH"
+      - name: Dependency advisory check
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(['python','-m','pip','list','--format=json']))
+          q=[{'package':{'ecosystem':'PyPI','name':p['name']},'version':p['version']} for p in packages]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':q}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=45) as f: result=json.load(f)['results']
+          assert len(result)==len(q)
+          assert not [(p['name'],v['id']) for p,r in zip(packages,result) for v in r.get('vulns',[])], 'Advisories require applicability assessment'
+          PY
+      - name: Headless browser provisioning
+        run: |
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Served content identity and affected browser smoke
+        run: |
+          mkdir -p /tmp/ski-smoke
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          import json, pathlib, urllib.parse, urllib.request, time, datetime, hashlib
+          url='https://dotsthewarlock.github.io/quick-deploy/ski-outlook/'
+          source=pathlib.Path('ski-outlook/index.html').read_bytes()
+          for attempt in range(4):
+              with urllib.request.urlopen(url,timeout=15) as r:
+                  served=r.read(128*1024)
+              if served==source: break
+              if attempt<3: time.sleep(10)
+          assert served==source,'Served bytes differ from candidate'
+          print('SERVED_SHA256',hashlib.sha256(served).hexdigest())
+          plan={'schema_version':'ski-trip-plan-1.0.0','resorts':[{'id':'brighton'}],'groups':[{'id':'synthetic','resort_id':'brighton','label':'Synthetic lesson','window_start':'2027-01-07','window_end_inclusive':'2027-01-07','ski_dates':['2027-01-07'],'status':'lessons_calendar_confirmed','lesson_local_time':{'start':'13:00','end':'15:00'}},{'id':'future','resort_id':'brighton','label':'Synthetic future','window_start':'2027-02-10','window_end_inclusive':'2027-02-10','ski_dates':['2027-02-10'],'status':'planned'}]}
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':1100,'height':850})
+              errors=[]; requests=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.add_init_script("Date.now=()=>Date.parse('2027-01-05T12:00:00Z')")
+              def route(r):
+                  u=urllib.parse.urlparse(r.request.url)
+                  if r.request.url==url: return r.fulfill(body=served,content_type='text/html')
+                  if u.hostname=='dotsthewarlock.github.io': return r.abort()
+                  assert u.hostname in ('api.open-meteo.com','ensemble-api.open-meteo.com','seasonal-api.open-meteo.com'),u.hostname
+                  q=urllib.parse.parse_qs(u.query)
+                  assert q['latitude'] in (['42.54'],['42.54,42.54'])
+                  assert q['longitude'] in (['-83.81'],['-83.81,-83.81'])
+                  assert 'synthetic' not in r.request.url.lower() and '2027-02-10' not in r.request.url
+                  requests.append(r.request.url)
+                  start=int(datetime.datetime(2027,1,5,tzinfo=datetime.timezone.utc).timestamp())
+                  def hourly(fields,units,values,n=168,iso=False,suffixes=('',)):
+                      t=[start+i*3600 for i in range(n)]
+                      if iso:t=[datetime.datetime.fromtimestamp(v,datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M') for v in t]
+                      h={'time':t};hu={}
+                      for suffix in suffixes:
+                          for k,unit,v in zip(fields,units,values):
+                              h[k+suffix]=[v]*n;hu[k+suffix]=unit
+                      return {'hourly':h,'hourly_units':hu}
+                  if 'weekly' in q or 'monthly' in q:
+                      k='weekly' if 'weekly' in q else 'monthly'
+                      fields=q[k][0].split(',')
+                      payload={k:{'time':['2027-01-04','2027-01-11','2027-01-18','2027-01-25','2027-02-01','2027-02-08'] if k=='weekly' else ['2027-01-01','2027-02-01']},k+'_units':dict(zip(fields,['K','mm','cm']))}
+                      for field in fields:payload[k][field]=[1]*len(payload[k]['time'])
+                  elif 'elevation' in q:
+                      assert q['elevation']==['335,405']
+                      payload=[dict(hourly(['temperature_2m','snow_depth'],['°C','m'],[-3,.15],72),elevation=335),dict(hourly(['temperature_2m','snow_depth'],['°C','m'],[-5,.2],72),elevation=405)]
+                  elif q.get('models')==['ncep_hrrr_conus']:
+                      payload=hourly(['temperature_2m','snowfall','rain'],['°C','cm','mm'],[-5,0,0],48,True)
+                  else:
+                      fields=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m']
+                      units=['°C','%','cm','mm','km/h']
+                      payload=hourly(fields,units,[-5,70,0,0,15],168,False,tuple('_member%02d'%(j+1) for j in range(20)) if u.hostname.startswith('ensemble') else ('',))
+                  r.fulfill(json=payload,headers={'Access-Control-Allow-Origin':'*'})
+              page.route('**/*',route)
+              page.goto(url)
+              expect(page.get_by_text('Synthetic demo',exact=True)).to_be_visible()
+              page.locator('#file').set_input_files({'name':'plan.json','mimeType':'application/json','buffer':json.dumps(plan).encode()})
+              expect(page.locator('#status')).to_have_text('Imported locally.')
+              expect(page.locator('#groups')).to_contain_text('Historical weather:')
+              assert not requests
+              page.get_by_role('button',name='Refresh weather').click()
+              expect(page.locator('#status')).to_contain_text('6 requests',timeout=30000)
+              assert len(requests)==6
+              expect(page.locator('#groups')).to_contain_text('100% (20/20 valid members)')
+              expect(page.locator('#groups')).to_contain_text('EC46 week beginning 2027-02-08')
+              expect(page.locator('#groups')).to_contain_text('Positive conditions probability: not established')
+              page.screenshot(path='/tmp/ski-smoke/desktop.png',full_page=True)
+              page.set_viewport_size({'width':390,'height':844})
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
+              page.screenshot(path='/tmp/ski-smoke/mobile.png',full_page=True)
+              page.get_by_role('button',name='Reset demo').click()
+              expect(page.get_by_text('Synthetic demo',exact=True)).to_be_visible()
+              assert page.evaluate('weather.size===0 && evidence.size===0')
+              assert not errors,errors
+              browser.close()
+          print('V030_BROWSER_ACCEPTANCE=pass; no live weather provider requests')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ski-v030-browser-smoke
+          path: /tmp/ski-smoke
+          if-no-files-found: ignore
