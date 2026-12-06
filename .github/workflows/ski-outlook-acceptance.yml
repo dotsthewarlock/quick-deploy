@@ -1,0 +1,186 @@
+name: Ski Outlook v0.6 consolidated acceptance
+on:
+  push:
+    branches: ['ski-validate-v060']
+    paths: ['.github/workflows/ski-outlook-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exact application and cheap preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object ski-outlook/index.html)" = "cd6f7f8ff3ce458df8166b209a3fe4713fc47fc4"
+          python - <<'PY'
+          import pathlib,re,subprocess
+          s=pathlib.Path('ski-outlook/index.html').read_text()
+          assert 'connect-src https://api.open-meteo.com https://ensemble-api.open-meteo.com https://seasonal-api.open-meteo.com;' in s
+          assert 'ski-outlook.plan.v1' in s and 'sessionStorage' not in s
+          script=re.search(r'<script>([\s\S]*?)</script>',s).group(1)
+          pathlib.Path('/tmp/ski.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/ski.js'],check=True)
+          PY
+      - name: Maintained test dependencies
+        run: |
+          python -m venv /tmp/ski-validate
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          /tmp/ski-validate/bin/python -m pip check
+          echo /tmp/ski-validate/bin >> "$GITHUB_PATH"
+      - name: Dependency advisory check
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(['python','-m','pip','list','--format=json']))
+          q=[{'package':{'ecosystem':'PyPI','name':p['name']},'version':p['version']} for p in packages]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':q}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=45) as f: result=json.load(f)['results']
+          assert len(result)==len(q)
+          assert not [(p['name'],v['id']) for p,r in zip(packages,result) for v in r.get('vulns',[])], 'Advisories require applicability assessment'
+          PY
+      - name: Headless browser provisioning
+        run: |
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Persistence, privacy and compact overview
+        run: |
+          mkdir -p /tmp/ski-smoke
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          import json,pathlib,zipfile,io,subprocess
+          source=pathlib.Path('ski-outlook/index.html').read_bytes()
+          url='https://ski-validation.example/'
+          key='ski-outlook.plan.v1'
+          groups=[]
+          for i,(res,dates) in enumerate([('stowe',['2027-01-20','2027-01-21','2027-01-22','2027-01-23']),('tremblant',['2027-01-25']),('brighton',['2027-01-28','2027-01-29','2027-01-30']),('brighton',['2027-02-02','2027-02-09','2027-02-16']),('brighton',['2027-03-13','2027-03-20','2027-03-27']),('boyne',['2027-04-15','2027-04-16','2027-04-17','2027-04-18'])]):
+              groups.append(dict(id='g'+str(i),resort_id=res,label='Synthetic trip '+str(i+1),window_start=dates[0],window_end_inclusive=dates[-1],ski_dates=dates,status='planned'))
+          plan=dict(schema_version='ski-trip-plan-1.0.0',resorts=[dict(id=r) for r in ['stowe','tremblant','brighton','boyne']],groups=groups,private_extra='discard me')
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              baseline=subprocess.check_output(['git','show','a267dc92de40eb0d2f698b9d24abfd4bd63eb158:ski-outlook/index.html'])
+              baseline_ctx=browser.new_context(viewport={'width':390,'height':844})
+              baseline_ctx.route('**/*',lambda r:r.fulfill(body=baseline,content_type='text/html') if r.request.url==url else r.abort())
+              baseline_ctx.add_init_script("Date.now=()=>Date.parse('2027-01-05T18:00:00Z')")
+              bp=baseline_ctx.new_page();bp.goto(url);bp.locator('#import-panel').evaluate('(e)=>e.open=true');bp.locator('#file').set_input_files({'name':'plan.json','mimeType':'application/json','buffer':json.dumps(plan).encode()});expect(bp.locator('#status')).to_contain_text('Imported for this session');bp.screenshot(path='/tmp/ski-smoke/baseline-mobile.png',full_page=True)
+              bp.set_viewport_size({'width':1280,'height':900});bp.screenshot(path='/tmp/ski-smoke/baseline-desktop.png',full_page=True);baseline_ctx.close()
+              ctx=browser.new_context(viewport={'width':390,'height':844})
+              requests=[];errors=[]
+              def route(r):
+                  if r.request.url==url:return r.fulfill(body=source,content_type='text/html')
+                  requests.append(r.request.url);r.abort()
+              ctx.route('**/*',route)
+              ctx.add_init_script("Date.now=()=>Date.parse('2027-01-05T18:00:00Z')")
+              page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url)
+              def panel():
+                  page.locator('#import-panel').evaluate('(e)=>e.open=true')
+              def upload(data,name='plan.json'):
+                  panel();page.locator('#file').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':data})
+              raw=json.dumps(plan).encode()
+              upload(raw);expect(page.locator('#status')).to_contain_text('Imported for this session')
+              assert page.evaluate('(k)=>localStorage.getItem(k)',key) is None
+              page.reload();expect(page.locator('#source')).to_have_text('Synthetic demo')
+              panel();page.locator('#remember').check();upload(raw);expect(page.locator('#status')).to_contain_text('Imported and saved locally')
+              saved=page.evaluate('(k)=>localStorage.getItem(k)',key)
+              assert 'private_extra' not in saved
+              assert page.locator('#groups .trip').count()==6
+              assert page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height']<=1688
+              assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+              page.screenshot(path='/tmp/ski-smoke/mobile.png',full_page=True)
+              page.set_viewport_size({'width':1280,'height':900});expect(page.locator('#detail-pane')).to_be_visible();assert page.locator('#groups .trip').last.bounding_box()['y']+page.locator('#groups .trip').last.bounding_box()['height']<=900;page.screenshot(path='/tmp/ski-smoke/desktop.png',full_page=True)
+              page.locator('#groups .trip>details>summary').nth(2).click();assert page.evaluate("selectedTrip==='g2'");expect(page.locator('#detail-pane h2').first).to_have_text('Synthetic trip 3')
+              page.emulate_media(color_scheme='dark');page.screenshot(path='/tmp/ski-smoke/dark.png',full_page=True)
+              page.set_viewport_size({'width':320,'height':800});expect(page.locator('#detail-pane')).to_be_hidden();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path='/tmp/ski-smoke/compact-320.png',full_page=True)
+              page.set_viewport_size({'width':390,'height':844});page.emulate_media(color_scheme='light')
+              page.reload();expect(page.locator('#status')).to_contain_text('Saved plan restored')
+              assert page.evaluate('weather.size===0 && evidence.size===0 && reports.size===0')
+              page.evaluate("()=>{plan.groups[0].ski_dates=[];render()}")
+              # Controlled responses exercise actual refresh orchestration without live requests.
+              page.evaluate("""()=>{const t0=Date.parse('2027-01-20T05:00:00Z')/1000-72*3600,t=Array.from({length:24*8},(_,i)=>t0+i*3600);
+                window.syntheticWeather={t,received:Date.now(),ensemble:true,members:Array.from({length:10},(_,i)=>[t.map(()=>i===9?9:-3),t.map(()=>70),t.map(()=>.2),t.map(()=>0),t.map(()=>12)])};
+                fetchWeather=async(id,ensemble)=>{await new Promise(r=>setTimeout(r,25));return {...syntheticWeather,ensemble}};
+                fetchExtra=async()=>{throw Error('synthetic unavailable')};
+              }""")
+              page.locator('#groups .trip>details').first.evaluate('(e)=>e.open=true')
+              page.locator('#groups .trip').first.get_by_text('Add local operational / historical evidence',exact=True).click()
+              editor=page.locator('#groups .trip').first.locator('[data-editor=evidence]')
+              field=editor.get_by_label('Official report source')
+              field.fill('unsaved synthetic draft');field.focus()
+              page.evaluate("()=>{$('refresh').click()}")
+              expect(page.locator('#status')).to_contain_text('Refresh completed',timeout=20000)
+              expect(field).to_have_value('unsaved synthetic draft');expect(field).to_be_focused()
+              assert page.evaluate("evidence.size===0")
+              editor.get_by_text('Cancel edits',exact=True).click()
+              expect(field).to_have_value('')
+              assert page.locator('#groups .trip').first.get_by_text('Promising weather signal',exact=True).count()==1
+              page.evaluate("()=>{evidence.set('g0',{os:'synthetic official',od:'2027-01-05',target:'2027-01-20',terrain:'unavailable',operation:'unavailable'});render()}")
+              first=page.locator('#groups .trip').first
+              assert first.locator('.trip-head .tone-bad').count()>=1
+              page.set_viewport_size({'width':1280,'height':900})
+              expect(page.locator('#detail-pane')).to_be_visible()
+              page.screenshot(path='/tmp/ski-smoke/mixed-restriction-desktop.png',full_page=True)
+              page.set_viewport_size({'width':390,'height':844})
+              page.evaluate("()=>{evidence.clear();weather.clear();render()}")
+              page.locator('#groups .trip>details').first.evaluate('(e)=>e.open=false')
+              assert page.locator('#groups .trip').first.locator('.daychip').count()==4
+              assert 'Candidate dates' in page.locator('#groups .trip').first.inner_text()
+              assert 'Historical weather context' in page.locator('#groups .trip').first.inner_text()
+              page.locator('#groups .trip>details').first.evaluate('(e)=>e.open=true')
+              page.locator('#groups .trip').first.get_by_text('Resort observations · local only',exact=True).click()
+              report=dict(resort_id='stowe',source='official',observed_at='2027-01-05T08:00:00-05:00',values=dict(base=30,snow24=0,ignored='discard'))
+              reportfile=page.locator('#groups .trip').first.locator('input[type=file]')
+              reportfile.set_input_files({'name':'report.json','mimeType':'application/json','buffer':json.dumps(report).encode()})
+              expect(page.locator('#status')).to_contain_text('Report imported locally')
+              assert page.evaluate("reports.get('stowe:official').values.snow24===0 && !('ignored' in reports.get('stowe:official').values)")
+              assert 'Reported base 30.0 cm' in page.locator('#groups .trip').first.inner_text()
+              assert 'Suitability unresolved' in page.locator('#groups .trip').first.inner_text()
+              fixture='<link rel="canonical" href="https://www.stowe.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx"><script>FR.snowReportData = '+json.dumps(dict(BaseDepth=dict(Centimeters='40'),LastUpdatedText='Updated January 05, 2027 at 9:00 AM EST'))+'; window.BAD_EXECUTION=true;</script>'
+              reportfile.set_input_files({'name':'report.html','mimeType':'text/html','buffer':fixture.encode()})
+              expect(page.locator('#status')).to_contain_text('Report imported locally')
+              assert page.evaluate("reports.get('stowe:official').values.base===40 && !window.BAD_EXECUTION")
+              reportfile.set_input_files({'name':'report.json','mimeType':'application/json','buffer':json.dumps(report).encode()})
+              expect(page.locator('#status')).to_contain_text('Older report cannot replace')
+              assert page.evaluate("reports.get('stowe:official').values.base===40")
+              assert page.evaluate('(k)=>localStorage.getItem(k)',key)==saved
+              page.reload();expect(page.locator('#status')).to_contain_text('Saved plan restored')
+              assert page.evaluate('reports.size===0 && weather.size===0 && evidence.size===0')
+              upload(b'{bad');expect(page.locator('#status')).to_contain_text('Import rejected')
+              assert page.evaluate('(k)=>localStorage.getItem(k)',key)==saved
+              page.evaluate("()=>{Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}}")
+              upload(raw);expect(page.locator('#status')).to_contain_text('saved plan unchanged')
+              assert page.evaluate('(k)=>localStorage.getItem(k)',key)==saved
+              page.reload();expect(page.locator('#status')).to_contain_text('Saved plan restored')
+              z=io.BytesIO()
+              with zipfile.ZipFile(z,'w',compression=zipfile.ZIP_DEFLATED) as archive:archive.writestr('plan.json',raw)
+              upload(z.getvalue(),'plan.zip');expect(page.locator('#status')).to_contain_text('Imported and saved locally')
+              page.locator('#groups .trip summary').first.focus();page.keyboard.press('Enter')
+              assert page.locator('#groups .trip>details').first.evaluate('(e)=>e.open')
+              other=ctx.new_page();other.goto(url);other.evaluate('(k)=>localStorage.setItem(k,"invalid")',key)
+              expect(page.locator('#reload-plan')).to_be_visible()
+              page.locator('#reload-plan').click();expect(page.locator('#status')).to_contain_text('Saved plan unavailable')
+              panel();page.locator('#reset').click();expect(page.locator('#status')).to_contain_text('saved plan deleted')
+              assert page.evaluate('(k)=>localStorage.getItem(k)',key) is None
+              page.reload();expect(page.locator('#source')).to_have_text('Synthetic demo')
+              assert not requests,requests
+              assert not errors,errors
+              browser.close()
+          print('V060_PERSISTENCE_PRIVACY_MOBILE=pass')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ski-v060-browser-smoke
+          path: /tmp/ski-smoke
+          if-no-files-found: ignore
