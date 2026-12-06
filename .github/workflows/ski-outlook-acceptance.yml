@@ -172,7 +172,8 @@ jobs:
               page.evaluate("""async()=>{for(const r of (await cacheRead()).values())if(r?.data&&['det','ens','regional','elevation'].includes(r.key.split(':')[1]))await cacheWrite({...r,attemptedAt:r.attemptedAt-13*3600000,data:{...r.data,received:r.data.received-13*3600000}})}""")
               fail_ens[0]=True;count=len(requests);page.reload();page.evaluate('cacheReady')
               expect(page.locator('#status')).to_contain_text('Refresh completed',timeout=30000)
-              assert len(requests)-count==2,(len(requests),count)
+              assert len(requests)-count==3,(len(requests),count)
+              assert set(requests[count:])==set(page.evaluate("()=>['det','ens','elevation'].map(k=>cacheSignature('stowe',k))")),requests[count:]
               assert page.evaluate("Date.now()-weather.get('stowe').ens.received>12*3600000")
               assert page.locator('#groups .trip').first.locator('.sci-provenance').inner_text().startswith('○ Historical only')
               assert page.evaluate("async()=> (await cacheRead()).get('stowe:ens').failed")
