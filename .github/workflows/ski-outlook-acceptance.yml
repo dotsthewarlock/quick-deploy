@@ -98,7 +98,7 @@ jobs:
               assert page.evaluate('weather.size===0 && evidence.size===0')
               upload(b'{bad');expect(page.locator('#status')).to_contain_text('Import rejected')
               assert page.evaluate('(k)=>localStorage.getItem(k)',key)==saved
-              page.evaluate("Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}")
+              page.evaluate("()=>{Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}}")
               upload(raw);expect(page.locator('#status')).to_contain_text('saved plan unchanged')
               assert page.evaluate('(k)=>localStorage.getItem(k)',key)==saved
               page.reload();expect(page.locator('#status')).to_contain_text('Saved plan restored')
