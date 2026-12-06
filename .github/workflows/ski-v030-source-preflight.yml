@@ -1,0 +1,67 @@
+name: Ski Outlook v0.3 source preflight
+on:
+  push:
+    branches: ['ski-v030-source-preflight']
+    paths: ['.github/workflows/ski-v030-source-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Bounded keyless public endpoint contracts
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, json, math, datetime
+          points=[('stowe',44.53,-72.78,475,1105),('tremblant',46.21,-74.58,230,875),('brighton',42.54,-83.81,335,405),('boyne',45.16,-84.93,189,341)]
+          origin='https://dotsthewarlock.github.io'
+          count=0
+          def probe(name,host,path,q,section,fields,locations=1):
+              global count
+              count+=1
+              assert count<=14
+              url='https://'+host+path+'?'+urllib.parse.urlencode(q)
+              req=urllib.request.Request(url,headers={'Origin':origin,'User-Agent':'Ski-Outlook-public-contract/0.3','Accept':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as r:
+                      assert r.geturl().split('/')[2]==host
+                      cors=r.headers.get('Access-Control-Allow-Origin')
+                      raw=r.read(8*1024*1024+1)
+                      assert len(raw)<=8*1024*1024
+                      x=json.loads(raw)
+                  rows=x if isinstance(x,list) else [x]
+                  assert len(rows)==locations,(len(rows),locations)
+                  assert cors in ('*',origin),cors
+                  for y in rows:
+                      data=y[section];u=y[section+'_units'];t=data['time']
+                      assert 1<=len(t)<=10000
+                      assert all(a<b for a,b in zip(t,t[1:]))
+                      for k in fields:
+                          assert k in u and k in data,(k,list(data))
+                          assert len(data[k])==len(t)
+                          assert any(isinstance(v,(float,int)) and math.isfinite(v) for v in data[k]),k
+                      print(name,'PASS','grid',y.get('latitude'),y.get('longitude'),'elevation',y.get('elevation'),'records',len(t),'first',t[0],'last',t[-1],'units',json.dumps({k:u[k] for k in fields}),'CORS',cors,flush=True)
+                  return True
+              except Exception as e:
+                  print(name,'FAIL',type(e).__name__,str(e)[:400],flush=True)
+                  return False
+          allq={'latitude':','.join(str(p[1]) for p in points),'longitude':','.join(str(p[2]) for p in points),'timezone':'GMT'}
+          core=[]
+          for id,lat,lon,base,top in points:
+              q={'latitude':f'{lat},{lat}','longitude':f'{lon},{lon}','elevation':f'{base},{top}','timezone':'GMT','timeformat':'unixtime','forecast_days':3,'hourly':'temperature_2m,snow_depth'}
+              core.append(probe(id+'-elevation','api.open-meteo.com','/v1/forecast',q,'hourly',['temperature_2m','snow_depth'],2))
+          for model,fields in [('era5',['temperature_2m','snowfall','rain']),('era5_land',['snow_depth','wind_gusts_10m'])]:
+              q={**allq,'models':model,'start_date':'2006-01-01','end_date':'2006-01-03','hourly':','.join(fields),'timeformat':'unixtime'}
+              core.append(probe(model,'archive-api.open-meteo.com','/v1/archive',q,'hourly',fields,4))
+          fields=['temperature_2m_anomaly','precipitation_anomaly','snowfall_anomaly']
+          for model,section,days in [('ecmwf_ec46_ensemble_mean','weekly',46),('ecmwf_seas5_ensemble_mean','monthly',183)]:
+              q={**allq,'models':model,'forecast_days':days,section:','.join(fields)}
+              probe(model,'seasonal-api.open-meteo.com','/v1/seasonal',q,section,fields,4)
+          for model,group in [('gem_hrdps_continental',[points[1]]),('ncep_hrrr_conus',[points[0],points[2],points[3]])]:
+              q={'latitude':','.join(str(p[1]) for p in group),'longitude':','.join(str(p[2]) for p in group),'models':model,'forecast_days':2,'hourly':'temperature_2m,snowfall,rain','timezone':'GMT'}
+              probe(model,'api.open-meteo.com','/v1/forecast',q,'hourly',['temperature_2m','snowfall','rain'],len(group))
+          print('PROBE_HTTP_COUNT',count,flush=True)
+          print('CORE_CONTRACT', 'pass' if all(core) else 'fail',flush=True)
+          assert all(core),'Core historical/elevation contract incomplete'
+          PY
