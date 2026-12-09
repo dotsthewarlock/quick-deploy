@@ -1,0 +1,76 @@
+name: Ski Outlook v0.8.2 temperature display acceptance
+on:
+  push:
+    branches: ['ski-validate-v082']
+    paths: ['.github/workflows/ski-temperature-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  display:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact artifact, protected contracts and display conversions
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object ski-outlook/index.html)" = "a5d57a3cdcb77d43fe415e5fdcfe775c942f4459"
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          s=pathlib.Path('ski-outlook/index.html').read_text()
+          b=subprocess.check_output(['git','show','b4fcba1ae2ffd3ece31a37b68ffb6384703531a7:ski-outlook/index.html']).decode()
+          script=re.search(r'<script>([\s\S]*?)</script>',s).group(1)
+          old=re.search(r'<script>([\s\S]*?)</script>',b).group(1)
+          assert re.search(r'connect-src[^;]+',s).group()==re.search(r'connect-src[^;]+',b).group()
+          assert 'v0.8.2' in s and 'v0.8.1' not in s
+          blocks=[("function metrics(","const PROFILES="),("function extraURL(","function appendForecastEvidence("),("function assess(","const CLIMATE="),("const CLIMATE=","function climateAt("),("const SCI_CLAMP=","function sciDetail("),("function relevantJobs(","function autoEligible("),("function validatedWeather(","async function hydrateCache("),("async function refreshWeather(","function openSettings("),("function applyPlan(p)","restorePlan();cacheReady=initWeatherCache();")]
+          def cut(t,a,z):return t.split(a,1)[1].split(z,1)[0]
+          for a,z in blocks:assert cut(script,a,z)==cut(old,a,z),a
+          def line(t,name):return next(l for l in t.splitlines() if l.startswith('function '+name+'(') or l.startswith('async function '+name+'('))
+          for name in ['storageRead','storageWrite','storageDelete','normalizePlan','fetchWeather','fetchExtra']:assert line(script,name)==line(old,name),name
+          assert "units:['K','mm','cm']" in script
+          assert "temperature ≤6°C / 42.8°F" in s and "wet bulb ≤−2.5°C / 27.5°F" in s
+          assert "temperaturePair([z.thaw72],'degree-hours')" in script and "temperaturePair([z.thaw],'degree-hours')" in script
+          pathlib.Path('/tmp/ski-v082.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/ski-v082.js'],check=True)
+          helpers=['function temperaturePair('+cut(script,'function temperaturePair(','function temperatureTile('), 'function appendForecastEvidence('+cut(script,'function appendForecastEvidence(','function requestPlan(')]
+          helpers += [line(script,n) for n in ['temperatureTile','fmt','tile','rangeText','signalDetail','sciDetail','forecastSummary']]
+          pathlib.Path('/tmp/ski-temp-functions.js').write_text('\n'.join(helpers))
+          print('PROTECTED_CONTRACTS=15 CSP=unchanged SYNTAX=pass')
+          PY
+          cat >> /tmp/ski-temp-functions.js <<'JS'
+
+          const assert=require('node:assert/strict');
+          const finite=x=>typeof x==='number'&&Number.isFinite(x);
+          const el=(tag,text,cls)=>({tag,text:text??'',cls:cls??'',children:[],classList:{add(v){this.value=v}},append(...a){this.children.push(...a)}});
+          const flatten=n=>[n.text,...n.children.flatMap(c=>flatten(c))].join(' ');
+          const RES={stowe:{tz:'America/New_York'}},ELEV={stowe:[390,1100]};
+          const climateAt=()=>[20,80,5,24,10,40,12,20],elevationDay=()=>[{temp:-5,depth:22},{temp:-10,depth:30}],regionalDay=()=>({temp:0,snow:2,rain:0}),anomalyAt=()=>({start:'2027-01-04',values:[4.6,2,-1]});
+          const sciDay=()=>({value:80,kind:'weekly',m0:80,m1:80,m2:80,w:0,a:{kind:'weekly',start:'2027-01-04',values:[4.6,2,-1]},adj:-1,h:80}),sciRound=x=>String(x),SCI_LABEL={weekly:'Weekly estimate'},observationSummary=()=>null;
+          const cases=[
+           [[0],'absolute','0°C / 32°F'],[[-5],'absolute','-5°C / 23°F'],[[-40],'absolute','-40°C / -40°F'],[[6],'absolute','6°C / 42.8°F'],[[-2.5],'absolute','-2.5°C / 27.5°F'],[[4.9,4.6],'anomaly','+4.6–+4.9°C / +8.3–+8.8°F'],[[1.8],'anomaly','+1.8°C / +3.2°F'],[[-5,5],'anomaly','-5–+5°C / -9–+9°F'],[[0],'anomaly','0°C / 0°F'],[[48],'degree-hours','48°C·h / 86.4°F·h'],[[0,12],'degree-hours','0–12°C·h / 0–21.6°F·h'],[[null],'absolute','—'],[[-0.001,0],'anomaly','0°C / 0°F'],[[],'degree-hours','—']
+           ];
+           for(const [a,k,want] of cases)assert.equal(temperaturePair(a,k),want);
+           assert.equal(temperaturePair([NaN,Infinity,null]),'—');
+           const g={resort_id:'stowe'},rows=[{m:{snow:1,snow72:3,rain:0,thaw:48},date:'2027-01-09'}],models=[{w:0,a:{kind:'weekly',values:[4.6,2,-1]}}];
+           const main=flatten(forecastSummary(g,rows,models,{}));
+           assert.ok(main.includes('48°C·h / 86.4°F·h')&&main.includes('+4.6°C / +8.3°F'));
+           const seasonal=flatten(forecastSummary(g,[{date:'2027-03-15'}],[{w:0,a:{kind:'monthly',values:[1.8,2,-1]}}],{}));
+           assert.ok(seasonal.includes('+1.8°C / +3.2°F')&&!seasonal.includes('Forecast snowfall'));
+           const evidence=el('div');appendForecastEvidence(evidence,g,'2027-01-06',1,{});
+           assert.ok(flatten(evidence).includes('-5°C / 23°F')&&flatten(evidence).includes('-10°C / 14°F')&&flatten(evidence).includes('0°C / 32°F')&&flatten(evidence).includes('12°C·h / 21.6°F·h'));
+           const ext=el('div');appendForecastEvidence(ext,g,'2027-01-26',21,{});
+           assert.ok(flatten(ext).includes('temperature anomaly vs normal +4.6°C / +8.3°F'));
+           const signal=flatten(signalDetail(g,rows,[{kind:'weekly',values:[4.6,2,-1]}],{}));
+           assert.ok(signal.includes('+4.6°C / +8.3°F')&&!signal.includes(' K'));
+           const detail=flatten(sciDetail(g,rows[0],{}));assert.ok(detail.includes('+4.6°C / +8.3°F'));
+           console.log('TEMPERATURE_CONVERSIONS=15 DISPLAY_SURFACES=6 PASS')
+          JS
+          node /tmp/ski-temp-functions.js
