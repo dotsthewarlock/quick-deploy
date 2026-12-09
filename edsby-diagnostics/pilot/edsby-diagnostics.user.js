@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Edsby Diagnostic Companion (Private pilot)
 // @namespace    labs.private.edsby-diagnostics
-// @version      0.1.4.2
+// @version      0.1.4.3
 // @description  Personal-use route timing and bounded readiness diagnostics; explicit session opt-in.
 // @match        https://publicboard.edsby.com/*
 // @noframes
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION='0.1.4.2', LIMIT=5000, BYTES=2097152;
+const VERSION='0.1.4.3', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
 if(window.top!==window.self||location.origin!=='https://publicboard.edsby.com')return;
 const pages=['home','child-activity','place'],modes=['aggressive','normal','off'];
 const routeCategory=path=>{
@@ -28,12 +28,17 @@ const navPresent=family=>{
  if(!a||!a.isConnected)return false;
  try{const u=new URL(a.getAttribute('href'),location.origin);return u.origin===location.origin&&new RegExp('^/p/'+family+'/[0-9]+/?$').test(u.pathname)}catch{return false}
 };
+// Native mobile controls are corroborating signals, never an authentication credential.
+const mobileMessages=()=>!!document.querySelector('.xds-MasterMobileControls-tabBar .MasterMobileControls-messages[role="navigation"][aria-label="Messages"]');
+const mobileAccount=()=>!!document.querySelector('.UserSidebar-wrap-controls .xds-controls-sidebar-wrap-controls-profile[role="link"][aria-label="Profile"],.UserSidebar-wrap-controls .xds-controls-sidebar-wrap-controls-logout[role="button"]');
 const page=()=>routeCategory(location.pathname);
-const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:({home:'HOME','child-activity':'CHILD',place:'PLACE',auth:'AUTH',unknown:'UNK'})[page()],login:loginPresent()?'YES':'NO',profile:navPresent('Profile')?'OK':'NO',messages:navPresent('Messages')?'OK':'NO',parent:page()==='home'?'NA':navPresent('BaseParent')?'OK':'NO'});
+const profileOK=()=>navPresent('Profile')||(mobileMessages()&&mobileAccount());
+const messagesOK=()=>navPresent('Messages')||mobileMessages();
+const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:({home:'HOME','child-activity':'CHILD',place:'PLACE',auth:'AUTH',unknown:'UNK'})[page()],login:loginPresent()?'YES':'NO',profile:profileOK()?'OK':'NO',messages:messagesOK()?'OK':'NO',parent:page()==='home'?'NA':navPresent('BaseParent')?'OK':'NO'});
 // Preserve the accepted predicates; expose only fixed categorical results.
-const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!navPresent('Profile')||!navPresent('Messages')||(page()!=='home'&&!navPresent('BaseParent'));
+const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!profileOK()||!messagesOK()||(page()!=='home'&&!navPresent('BaseParent'));
 if(document.querySelector('[data-labs-diagnostics]'))return;
-const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":2},"scriptVersion":{"const":"0.1.4.2"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error"]},"page":{"enum":["home","child-activity","place"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
+const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":2},"scriptVersion":{"const":"0.1.4.3"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error"]},"page":{"enum":["home","child-activity","place"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
 const int=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number.isFinite(v)?v:0)));
 
 const host=document.createElement('aside');host.setAttribute('data-labs-diagnostics','1');
@@ -42,7 +47,7 @@ host.append(css);
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
 const bootAt=performance.now();
 let startupChecks=0;
-const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:2,guards:guards(),startupChecks,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:reason==='AUTH_WAIT'?'WAIT':reason==='UNKNOWN'?'UNKNOWN':'CONTEXT_ONLY',reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
+const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:2,guards:guards(),startupChecks,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:reason==='AUTH_WAIT'?'WAIT':(['UNKNOWN','SUSPENDED','STARTUP','STARTUP_TIMEOUT','LOCKED'].includes(reason)?'UNKNOWN':'CONTEXT_ONLY'),reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
 const readyText=r=>'BOOT '+r.boot+' | SCOPE '+r.scope+' | LIVE '+r.permission+' | AUTH '+r.auth+' | REC '+r.recording+' | '+r.reason+' | N='+r.eventCount+' | LAST='+ (r.lastEventAgeMs===null?'NONE':r.lastEventAgeMs+'ms')+' | HB='+r.heartbeatMs+'ms'+' | '+Object.entries(r.guards).map(([k,v])=>k.toUpperCase()+'='+v).join(' ')+' | CHECKS='+r.startupChecks;
 const save=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 const readinessActions=(parent,get,feedback)=>{
@@ -51,39 +56,12 @@ const readinessActions=(parent,get,feedback)=>{
  action('Readiness JSON',()=>save(new Blob([JSON.stringify(get())],{type:'application/json'}),'edsby-readiness-v2.json'));
 };
 const unsafeReason=()=>page()==='auth'||loginPresent()?'AUTH_WAIT':'UNKNOWN';
-// A failed startup may recover; a previously active session never resumes automatically.
-let startupTimer=0,departed=false;
-const stopStartup=()=>{clearTimeout(startupTimer);startupTimer=0};
-window.addEventListener('pagehide',()=>{departed=true;stopStartup();host.remove()},{once:true});
-let readinessView=null;
-const staticReadiness=(reason,manual=false)=>{
- if(manual&&readinessView&&host.contains(readinessView.pre)){readinessView.reason=reason;readinessView.pre.textContent='EDSBY_READINESS_BEGIN\n'+readyText(readinessView.get())+'\nEDSBY_READINESS_END';return}
- host.replaceChildren(css);
- el('h2','Edsby Diagnostics v'+VERSION,host);
- el('p','Personal-use pilot | context signals only',host);
- const view={reason,pre:null,get:null};
- const get=()=>readiness(view.reason);view.get=get;
- const pre=el('pre','EDSBY_READINESS_BEGIN\n'+readyText(get())+'\nEDSBY_READINESS_END',host);pre.setAttribute('aria-label','Diagnostic readiness');
- const actions=el('div','',host),feedback=el('p','',host);feedback.setAttribute('role','status');
- view.pre=pre;readinessView=view;readinessActions(actions,get,feedback);
- if(manual){const retry=el('button','Recheck readiness',actions);retry.type='button';retry.addEventListener('click',e=>{if(e.isTrusted&&!departed){stopStartup();checkStartup(false)}})}
- document.body?.append(host);
-};
-const checkStartup=(automatic=true)=>{
- if(departed)return;
- startupChecks=int(startupChecks+1);
- if(!auth()){stopStartup();readinessView=null;host.replaceChildren(css);startSession();return}
- const reason=unsafeReason();
- staticReadiness(reason,true);
- // Only recognized, non-login startup contexts receive bounded automatic checks.
- if(automatic&&reason!=='AUTH_WAIT'&&pages.includes(page())&&startupChecks<21)startupTimer=setTimeout(()=>checkStartup(true),500);
-};
-const startSession=()=>{
-let consented=false,mode='off';
+// One stable panel and one document-local lifecycle. No content persistence.
+let consented=true,mode='aggressive';try{const stored=localStorage.getItem(PREF);if(modes.includes(stored))mode=stored}catch{}
 let events=[],dropped=0,seq=0,rev=0,size=2,origin=performance.now(),lastPage=page(),pageAt=origin,paintTimer=0,locked=false;
-let heartbeat=0,lastPoll=0;
+let heartbeat=0,lastPoll=0,suspendedAt=null,started=false,terminal=false,expired=false;
 const listeners=new AbortController();
-const currentReadiness=()=>readiness(auth()?unsafeReason():!consented?'OPT_IN':mode==='off'?'MODE_OFF':'RECORDING',active(),events.length,events.length?int(performance.now()-origin-events[events.length-1].elapsedMs,Number.MAX_SAFE_INTEGER):null);
+const currentReadiness=()=>readiness(terminal?'AUTH_WAIT':auth()?(started?'SUSPENDED':expired?'STARTUP_TIMEOUT':'STARTUP'):mode==='off'?'MODE_OFF':'RECORDING',active(),events.length,events.length?int(performance.now()-origin-events[events.length-1].elapsedMs,Number.MAX_SAFE_INTEGER):null);
 
 const launcher=el('button','Diagnostics',host);launcher.type='button';launcher.setAttribute('aria-expanded','true');
 const panel=el('section','',host);panel.setAttribute('aria-label','Edsby Diagnostics');
@@ -94,7 +72,7 @@ const readyStatus=el('p','',panel);readyStatus.setAttribute('aria-label','Diagno
 const pre=el('pre','',panel);pre.setAttribute('aria-label','Recent sanitized diagnostics');pre.tabIndex=0;
 const controls=el('div','',panel);const feedback=el('p','',panel);feedback.setAttribute('role','status');
 const button=(label,fn,parent=controls)=>{const b=el('button',label,parent);b.type='button';b.addEventListener('click',e=>{if(e.isTrusted)fn(e)});return b};
-const active=()=>consented&&!locked&&!auth()&&mode!=='off';
+const active=()=>consented&&!locked&&!terminal&&!auth()&&mode!=='off'&&suspendedAt===null;
 const snapshotId=()=> 'snapshot-'+rev;
 const PC=Object.freeze({'home':'HOME','child-activity':'CHILD','place':'PLACE'}),MC=Object.freeze({aggressive:'AGG',normal:'NRM',off:'OFF'});
 const line=e=>{const m=e.metrics,p=PC[e.page];let code,detail='';switch(e.type){
@@ -106,8 +84,8 @@ default:return '';
 }return e.seq+' '+code+' '+p+' T='+e.elapsedMs+(detail?' '+detail:'')};
 const report=(list=events)=>'EDSBY_DIAGNOSTICS_BEGIN\nV='+VERSION+' MODE='+MC[mode]+' '+snapshotId()+' N='+events.length+' DROP='+dropped+'\n'+list.map(line).join('\n')+'\nEDSBY_DIAGNOSTICS_END';
 const recent=()=>{let list=events.slice(-100),s=report(list);while(s.length>12288&&list.length){list.shift();s=report(list)}return s};
-const paint=()=>{if(locked)return;status.textContent=mode+' | '+page()+' | '+events.length+' events | '+dropped+' dropped';pre.textContent=recent();for(const m of modes){buttons[m].setAttribute('aria-pressed',String(m===mode));buttons[m].disabled=!consented}snap.disabled=!active();paintReadiness();};
-const paintReadiness=()=>{if(!locked){if(auth()){lock();return}readyStatus.textContent=readyText(currentReadiness())}};
+const paint=()=>{if(locked)return;status.textContent=mode+' | '+page()+' | '+(terminal?'AUTH LOCK':auth()?'Suspended':mode==='off'?'Off':'Ready')+' | '+events.length+' events | '+dropped+' dropped';pre.textContent=recent();for(const m of modes){buttons[m].setAttribute('aria-pressed',String(m===mode));buttons[m].disabled=terminal}snap.disabled=!active();for(const b of controls.querySelectorAll('button'))if(['Copy JSON','Export JSON','Export ZIP'].includes(b.textContent))b.disabled=terminal||auth();paintReadiness();};
+const paintReadiness=()=>{if(!locked)readyStatus.textContent=readyText(currentReadiness())};
 const queuePaint=()=>{if(!paintTimer)paintTimer=setTimeout(()=>{paintTimer=0;paint()},120)};
 const add=(type,metrics={})=>{
 if(!active())return;
@@ -123,14 +101,33 @@ while(events.length&&(events.length>=LIMIT||size+cost>BYTES-4096)){size-=JSON.st
 events.push(e);size+=cost;rev++;queuePaint();
 };
 const structure=(force=false)=>{if(!active())return;try{const p=page(),changed=p!==lastPage;if(changed){add('transition',{from:lastPage});lastPage=p;pageAt=performance.now()}if(force||changed)add('timing',{kind:'sample',categoryAgeMs:performance.now()-pageAt})}catch{add('error')}};
-const lock=(exiting=false)=>{if(locked)return;locked=true;consented=false;listeners.abort();clearInterval(heartbeat);clearTimeout(paintTimer);events=[];dropped=0;seq=0;rev=0;size=2;host.remove();if(!exiting)staticReadiness(unsafeReason(),false)};
-const setMode=m=>{if(locked||auth()){lock();return}if(!consented||!modes.includes(m)||m===mode)return;if(active())structure();mode=m;rev++;if(active()){lastPage=page();pageAt=performance.now();add('mode');structure(true)}paint()};
+const clearBuffer=()=>{events=[];dropped=0;seq=0;rev++;size=2;origin=performance.now();lastPage=page();pageAt=origin};
+const lock=(exiting=false)=>{if(locked)return;clearBuffer();if(exiting){locked=true;listeners.abort();clearInterval(heartbeat);clearTimeout(paintTimer);host.remove();return}terminal=true;suspendedAt=null;paint()};
+const reconcile=()=>{
+ if(locked||terminal)return false;
+ if(page()==='auth'||loginPresent()){lock();return false}
+ const now=performance.now();
+ if(auth()){
+  if(suspendedAt===null)suspendedAt=now;
+  if(!started&&startupChecks<21)startupChecks++;
+  if(now-suspendedAt>=10000){if(!expired)clearBuffer();expired=true}
+  return false
+ }
+ const resumed=suspendedAt!==null||!started;
+ suspendedAt=null;expired=false;
+ if(resumed){
+  if(!started){origin=now;lastPage=page();pageAt=now;started=true;if(active()){add('mode');structure(true)}}
+  else if(active()){if(!pages.includes(lastPage))lastPage=page();structure(true)}
+ }
+ return true
+};
+const setMode=m=>{if(locked||terminal||!modes.includes(m)||m===mode)return;mode=m;rev++;try{localStorage.setItem(PREF,m)}catch{}if(reconcile()&&active()){lastPage=page();pageAt=performance.now();add('mode');structure(true)}paint()};
 const buttons={};for(const m of modes)buttons[m]=button(m[0].toUpperCase()+m.slice(1),()=>setMode(m),group);
-const optIn=button('Enable session',()=>{if(locked||auth()){lock();return}if(consented)return;consented=true;origin=performance.now();optIn.hidden=true;setMode('aggressive')},group);optIn.hidden=consented;
+button('Recheck readiness',()=>{reconcile();paint()},group);
 const snap=button('Snapshot',()=>{structure(true);paint()});
-button('Clear',()=>{if(auth()){lock();return}events=[];dropped=0;seq=0;size=2;rev++;origin=performance.now();feedback.textContent='Logs cleared';paint()});
+button('Clear',()=>{clearBuffer();feedback.textContent='Logs cleared';paint()});
 const payload=()=>JSON.stringify({schemaVersion:2,scriptVersion:VERSION,mode,snapshotId:snapshotId(),events,droppedEvents:dropped});
-const allowed=()=>{if(auth()||locked){lock();return false}if(active())structure();return true};
+const allowed=()=>{if(!reconcile()){paint();return false}if(active())structure();return true};
 const copy=button('Copy JSON',async()=>{if(!allowed())return;const data=payload();try{await navigator.clipboard.writeText(data);feedback.textContent='Copied '+JSON.parse(data).snapshotId}catch{feedback.textContent='Clipboard unavailable; use JSON or ZIP export'}});
 copy.className='primary';
 button('Export JSON',()=>{if(allowed())save(new Blob([payload()],{type:'application/json'}),'edsby-diagnostics-v2.json')});
@@ -140,12 +137,11 @@ const zip=files=>{const enc=new TextEncoder(),parts=[],central=[];let offset=0,c
 for(const [name,text] of Object.entries(files)){const n=enc.encode(name),d=enc.encode(text),crc=crc32(d),l=header(30),c=header(46);l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,0x800);l.u16(12,33);l.u32(14,crc);l.u32(18,d.length);l.u32(22,d.length);l.u16(26,n.length);c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(14,33);c.u32(16,crc);c.u32(20,d.length);c.u32(24,d.length);c.u16(28,n.length);c.u32(42,offset);parts.push(l.a,n,d);central.push(c.a,n);offset+=30+n.length+d.length;centralSize+=46+n.length}
 const end=header(22),n=Object.keys(files).length;end.u32(0,0x06054b50);end.u16(8,n);end.u16(10,n);end.u32(12,centralSize);end.u32(16,offset);return new Blob([...parts,...central,end.a],{type:'application/zip'})};
 button('Export ZIP',()=>{if(!allowed())return;const data=payload();save(zip({'diagnostics.json':data,'summary.txt':recent(),'environment.json':JSON.stringify({scriptVersion:VERSION,snapshotId:snapshotId(),environment:'private-pilot',viewportWidth:int(innerWidth,10000),viewportHeight:int(innerHeight,10000)}),'schema.json':JSON.stringify(SCHEMA,null,2)}),'edsby-diagnostics-v2.zip')});
-readinessActions(controls,()=>{if(auth()){lock();return readiness(unsafeReason())}return currentReadiness()},feedback);
+readinessActions(controls,()=>{reconcile();return currentReadiness()},feedback);
 launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden))});
-document.addEventListener('visibilitychange',()=>{if(auth()){lock();return}if(!active()||mode!=='aggressive')return;structure();add('timing',{kind:document.hidden?'hidden':'visible',categoryAgeMs:performance.now()-pageAt})},{signal:listeners.signal});
-window.addEventListener('popstate',()=>{if(auth()){lock();return}structure()},{signal:listeners.signal});
+document.addEventListener('visibilitychange',()=>{if(!reconcile()||!active()||mode!=='aggressive')return;structure();add('timing',{kind:document.hidden?'hidden':'visible',categoryAgeMs:performance.now()-pageAt})},{signal:listeners.signal});
+window.addEventListener('popstate',()=>{if(reconcile())structure();paint()},{signal:listeners.signal});
 window.addEventListener('pagehide',()=>lock(true),{once:true});
-document.body.append(host);paint();heartbeat=setInterval(()=>{if(locked)return;if(auth()){lock();return}const now=performance.now();if(now-lastPoll>=(mode==='aggressive'?200:900)){lastPoll=now;structure()}paintReadiness()},250);
-};
-checkStartup();
+document.body.append(host);reconcile();paint();
+heartbeat=setInterval(()=>{if(locked)return;if(!host.isConnected&&document.body?.isConnected)document.body.append(host);if(terminal){paintReadiness();return}const now=performance.now();if(now-lastPoll>=(expired?1000:mode==='normal'?900:250)){lastPoll=now;if(reconcile())structure();paint()}},250);
 })();

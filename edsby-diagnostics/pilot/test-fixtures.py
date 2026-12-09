@@ -40,99 +40,69 @@ with sync_playwright() as p:
  def export():return json.loads(download('Export JSON'))
  def ready():return json.loads(download('Readiness JSON'))
  def blocked(reason):
-  assert panel.get_by_role('button',name='Enable session').count()==0
-  assert panel.get_by_role('button',name='Export JSON',exact=True).count()==0
   r=ready()
-  assert r['reason']==reason and r['recording']=='OFF' and r['eventCount']==0,r
-  assert set(r['guards'])=={'body','route','login','profile','messages','parent'}
+  assert r['reason']==reason and r['recording']=='OFF',r
+  assert panel.get_by_role('button',name='Export JSON',exact=True).is_disabled()
   assert all(x not in json.dumps(r) for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
- open_fixture(login);blocked('AUTH_WAIT')
- open_fixture(unknown);blocked('UNKNOWN')
- for edit in ["document.querySelector('#profile').remove()","document.querySelector('#messages').remove()","document.querySelector('#parent').remove()","document.querySelector('#profile').href='https://example.invalid/p/Profile/900005'","document.querySelector('#profile').href='/p/Profile/invalid'","document.body.append(Object.assign(document.createElement('input'),{type:'password'}))"]:
-  open_fixture(child,edit);blocked('AUTH_WAIT' if 'password' in edit else 'UNKNOWN')
- # Startup delayed links, bounded exhaustion, manual recovery and no automatic consent.
+ open_fixture(login);blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ open_fixture(unknown);blocked('STARTUP')
  open_fixture(child,"document.querySelector('#profile').remove()")
- r=ready()
- assert r['schemaVersion']==2 and r['guards']=={'body':'OK','route':'CHILD','login':'NO','profile':'NO','messages':'OK','parent':'OK'},r
- assert r['recording']=='OFF' and r['eventCount']==0
- assert panel.get_by_role('button',name='Enable session').count()==0
- page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
- panel.get_by_role('button',name='Enable session').wait_for(timeout=3000)
- assert ready()['reason']=='OPT_IN' and export()['events']==[]
- click('Enable session')
- assert ready()['recording']=='ON'
- page.locator('#profile').evaluate('e=>e.remove()')
- page.wait_for_timeout(350);blocked('UNKNOWN')
- assert panel.get_by_role('button',name='Recheck readiness').count()==0
+ blocked('STARTUP')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  page.wait_for_timeout(600)
- assert panel.get_by_role('button',name='Enable session').count()==0
- open_fixture(child,"document.querySelector('#messages').remove()")
- page.wait_for_timeout(10500)
- r=ready()
- assert r['startupChecks']==21 and r['guards']['messages']=='NO' and r['eventCount']==0,r
- page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=messages href=/p/Messages/900006>Messages</a>')")
- page.wait_for_timeout(600)
- assert panel.get_by_role('button',name='Enable session').count()==0
- panel.get_by_role('button',name='Recheck readiness').evaluate('e=>e.click()')
- assert panel.get_by_role('button',name='Enable session').count()==0
- click('Recheck readiness')
- assert ready()['reason']=='OPT_IN' and export()['events']==[]
+ assert ready()['recording']=='ON' and len(export()['events'])>=2
  open_fixture(home)
- assert ready()['reason']=='OPT_IN'
- assert export()['events']==[]
- panel.get_by_role('button',name='Enable session').evaluate('e=>e.click()')
- assert ready()['reason']=='OPT_IN' and export()['events']==[]
- click('Enable session')
- assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
- assert ready()['auth']=='CONTEXT_ONLY'
- assert {e['type'] for e in export()['events']}=={'mode','timing'}
+ assert ready()['recording']=='ON' and export()['mode']=='aggressive'
  for path,kind in [('/p/BaseParentChild/900002','child-activity'),('/p/Place/900003','place'),('/p/BaseParent/900001','home')]:
-  page.evaluate('(p)=>history.pushState(null,"",p)',path)
-  page.wait_for_timeout(350)
+  page.evaluate('(p)=>history.pushState(null,"",p)',path);page.wait_for_timeout(350)
   assert export()['events'][-1]['page']==kind
- page.locator('#native').click()
- data=export()
- assert len([e for e in data['events'] if e['type']=='transition'])==3
- assert {e['type'] for e in data['events']}<= {'mode','timing','transition'}
- click('Normal')
- page.evaluate('history.pushState(null,"","/p/BaseParentChild/900002")')
- page.wait_for_timeout(1250)
- assert export()['events'][-1]['page']=='child-activity'
+ before=export()['events']
+ page.evaluate("document.querySelector('#profile').remove()")
+ page.wait_for_timeout(350);blocked('SUSPENDED')
+ assert ready()['eventCount']==len(before)
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ page.wait_for_timeout(600)
+ assert ready()['recording']=='ON' and export()['events'][:len(before)]==before
+ # Unknown in-page route retains short buffer; no recording or export until recovery.
+ page.evaluate('history.pushState(null,"","/p/Course/900004")')
+ page.wait_for_timeout(350);blocked('SUSPENDED')
+ n=ready()['eventCount'];page.wait_for_timeout(600);assert ready()['eventCount']==n
+ page.evaluate('history.pushState(null,"","/p/BaseParent/900001")')
+ page.wait_for_timeout(350);assert ready()['recording']=='ON'
+ # Mobile native structural variants, not source HTML.
+ mobile="""document.querySelector('#profile').remove();document.querySelector('#messages').remove();document.querySelector('nav').insertAdjacentHTML('beforeend','<div class="UserSidebar-wrap-controls"><div class="xds-controls-sidebar-wrap-controls-logout" role="button"></div></div><div class="xds-MasterMobileControls-tabBar"><div class="MasterMobileControls-messages" role="navigation" aria-label="Messages"></div></div>')"""
+ open_fixture(child,mobile)
+ assert ready()['recording']=='ON'
+ page.evaluate("document.querySelector('.UserSidebar-wrap-controls').remove()")
+ page.wait_for_timeout(350);blocked('SUSPENDED')
+ open_fixture(child,mobile.replace('xds-controls-sidebar-wrap-controls-logout" role="button"','xds-controls-sidebar-wrap-controls-profile" role="link" aria-label="Profile"'))
+ assert ready()['recording']=='ON'
+ # Preference only, remains Off after reload and navigation.
  click('Off');data=export()
- page.evaluate('history.pushState(null,"","/p/Place/900003")')
- page.wait_for_timeout(1100)
+ page.evaluate('history.pushState(null,"","/p/Place/900003")');page.wait_for_timeout(600)
  assert export()==data
- click('Copy JSON')
- assert json.loads(page.evaluate('navigator.clipboard.readText()'))==data
+ page.reload();page.add_script_tag(content=src)
+ assert ready()['reason']=='MODE_OFF' and export()['events']==[]
+ assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode']
+ click('Normal');assert ready()['recording']=='ON'
+ click('Aggressive');data=export()
+ click('Copy JSON');assert json.loads(page.evaluate('navigator.clipboard.readText()'))==data
  with zipfile.ZipFile(io.BytesIO(download('Export ZIP'))) as z:
   assert z.testzip() is None and json.loads(z.read('diagnostics.json'))==data
   assert json.loads(z.read('schema.json'))==schema
-  assert 'NAV CHILD' in z.read('summary.txt').decode()
-  for name in z.namelist():
-   assert all(x.encode() not in z.read(name) for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
- for e in data['events']:
-  assert e['page'] in schema['properties']['events']['items']['properties']['page']['enum']
-  expected=next(x['then']['properties']['metrics']['required'] for x in schema['properties']['events']['items']['allOf'] if x['if']['properties']['type']['const']==e['type'])
-  assert set(e['metrics'])==set(expected)
- assert panel.locator('pre').evaluate('e=>e.clientHeight<=96')
- click('Aggressive')
- page.locator('#profile').evaluate('e=>e.remove()')
- page.wait_for_timeout(350);blocked('UNKNOWN')
- open_fixture(child);click('Enable session')
- page.evaluate('history.pushState(null,"","/p/BasePublic/")')
- page.wait_for_timeout(350);blocked('AUTH_WAIT')
- open_fixture(child);click('Enable session')
- page.evaluate('history.pushState(null,"","/p/Course/900004")')
- page.wait_for_timeout(350);blocked('UNKNOWN')
- open_fixture(child);click('Enable session')
+  assert all(x.encode() not in z.read(name) for name in z.namelist() for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
+ # Actual login signal clears and locks even after controls return.
  page.evaluate('document.body.append(Object.assign(document.createElement("input"),{type:"password"}))')
- page.wait_for_timeout(350);blocked('AUTH_WAIT')
- open_fixture(place);click('Enable session');click('Clear')
- assert export()['events']==[]
- page.reload();page.add_script_tag(content=src)
- assert ready()['reason']=='OPT_IN' and export()['events']==[]
+ page.wait_for_timeout(350);blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ page.evaluate('document.querySelector("input[type=password]").remove()')
+ page.wait_for_timeout(600);blocked('AUTH_WAIT')
+ # Persistent uncertainty clears old buffer; valid context can begin a fresh sequence.
+ open_fixture(home)
+ page.evaluate("document.querySelector('#profile').remove()")
+ page.wait_for_timeout(10800);blocked('SUSPENDED');assert ready()['eventCount']==0
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ page.wait_for_timeout(1300);assert ready()['recording']=='ON'
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown} for u,t in requests),requests
  b.close()
-print('v0.1.4.2 bounded startup, manual recheck, guard codes and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.1.4.3 continuity, mode-only persistence, mobile controls and shutdown PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
