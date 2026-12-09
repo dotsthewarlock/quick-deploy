@@ -12,10 +12,16 @@ with sync_playwright() as p:
  ctx=b.new_context(accept_downloads=True,viewport={'width':390,'height':700})
  ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='http://127.0.0.1:8765')
  req=[]
+ origin='http://127.0.0.1:8765'
+ home=origin+'/p/BaseParent/10001'
+ noauth=origin+'/p/BaseParent/10002'
+ route_fixture=fixture.replace('data-labs-fixture-native="1"','data-labs-session="parent"')
  def route(r):
   req.append(r.request.url)
   if r.request.url in {base,base+'?pilot'}:r.fulfill(status=200,content_type='text/html',body=fixture)
   elif r.request.url==base+'?login':r.fulfill(status=200,content_type='text/html',body=fixture.replace('<main','<input type=password value="'+secret+'"><main',1))
+  elif r.request.url==home:r.fulfill(status=200,content_type='text/html',body=route_fixture)
+  elif r.request.url==noauth:r.fulfill(status=200,content_type='text/html',body=route_fixture.replace('data-labs-session="parent"','data-labs-session="unknown"'))
   else:r.abort()
  ctx.route('**/*',route)
  page=ctx.new_page()
@@ -27,7 +33,7 @@ with sync_playwright() as p:
  assert login_panel.get_by_role('button',name='Export JSON',exact=True).count()==0
  with page.expect_download() as d:login_panel.get_by_role('button',name='Readiness JSON').click()
  login_ready=json.loads(pathlib.Path(d.value.path()).read_text())
- assert login_ready=={'schemaVersion':1,'scriptVersion':'0.1.3','boot':'OK','scope':'SYN','permission':'HOLD','auth':'WAIT','reason':'AUTH_WAIT','recording':'OFF','eventCount':0,'lastEventAgeMs':None,'heartbeatMs':0}
+ assert login_ready=={'schemaVersion':1,'scriptVersion':'0.1.4','boot':'OK','scope':'SYN','permission':'HOLD','auth':'WAIT','reason':'AUTH_WAIT','recording':'OFF','eventCount':0,'lastEventAgeMs':None,'heartbeatMs':0}
  assert secret not in json.dumps(login_ready)
  page.goto(base);page.add_script_tag(content=src)
  panel=page.locator('[data-labs-diagnostics]')
@@ -65,7 +71,7 @@ with sync_playwright() as p:
   assert json.loads(z.read('diagnostics.json'))==data and json.loads(z.read('schema.json'))==schema
   assert json.loads(z.read('environment.json'))['snapshotId']==data['snapshotId']
   summary=z.read('summary.txt').decode()
-  assert data['snapshotId'] in summary and 'V=0.1.3 MODE=OFF' in summary
+  assert data['snapshotId'] in summary and 'V=0.1.4 MODE=OFF' in summary
   assert ' NAV ACT ' in summary and ' CLK HOME ' in summary and ' STR NEWS ' in summary
   assert 'child-activity' not in summary and 'visibleItems' not in summary
   assert all(secret.encode() not in z.read(n) for n in z.namelist())
@@ -111,6 +117,43 @@ with sync_playwright() as p:
  page.locator('main').evaluate('e=>e.setAttribute("data-page","unrecognized")')
  assert 'AUTH UNKNOWN' in panel.inner_text() and panel.get_by_role('button',name='Aggressive').count()==0
  assert json.loads(download('Readiness JSON'))['eventCount']==0
- assert set(req)=={base,base+'?login',base+'?pilot'},req
+ # Exact-byte route/timing fixture. No native attribution or provider requests.
+ page.goto(noauth);page.add_script_tag(content=src)
+ assert 'AUTH UNKNOWN' in panel.inner_text() and json.loads(download('Readiness JSON'))['eventCount']==0
+ page.goto(home);page.add_script_tag(content=src)
+ assert panel.get_by_role('button',name='Aggressive').is_disabled() and export()['events']==[]
+ click('Enable session')
+ assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
+ assert {e['type'] for e in export()['events']}=={'mode','timing'}
+ for path,kind in [('/p/BaseParentChild/20001','child-activity'),('/p/Place/30001','place'),('/p/BaseParent/10001','home')]:
+  page.evaluate('(p)=>history.pushState(null,"",p)',path);page.wait_for_timeout(350)
+  assert export()['events'][-1]['page']==kind
+ page.locator('#native').click();page.locator('#ext').click()
+ data=export()
+ assert len([e for e in data['events'] if e['type']=='transition'])==3
+ assert {e['type'] for e in data['events']} <= {'mode','timing','transition'}
+ assert all(x not in json.dumps(data) for x in [secret,'10001','20001','30001','BaseParent','/p/'])
+ click('Normal')
+ page.evaluate('history.pushState(null,"","/p/BaseParentChild/20002")')
+ page.wait_for_timeout(1250)
+ assert export()['events'][-1]['page']=='child-activity'
+ click('Off');data=export();page.evaluate('history.pushState(null,"","/p/Place/30002")');page.wait_for_timeout(1100)
+ assert export()==data
+ click('Copy JSON');page.wait_for_timeout(200);assert json.loads(page.evaluate('navigator.clipboard.readText()'))==data
+ with zipfile.ZipFile(io.BytesIO(download('Export ZIP'))) as z:
+  assert z.testzip() is None and json.loads(z.read('diagnostics.json'))==data
+  assert json.loads(z.read('schema.json'))==schema
+  assert 'NAV CHILD' in z.read('summary.txt').decode()
+  assert all(secret.encode() not in z.read(n) for n in z.namelist())
+ click('Aggressive')
+ page.locator('main').evaluate('e=>e.setAttribute("data-labs-session","unknown")')
+ assert 'AUTH UNKNOWN' in panel.inner_text() and json.loads(download('Readiness JSON'))['eventCount']==0
+ page.goto(home);page.add_script_tag(content=src);click('Enable session')
+ page.evaluate('history.pushState(null,"","/p/BasePublic/")');page.wait_for_timeout(350)
+ assert 'AUTH WAIT' in panel.inner_text() and json.loads(download('Readiness JSON'))['eventCount']==0
+ page.goto(home);page.add_script_tag(content=src);click('Enable session')
+ page.evaluate('history.pushState(null,"","/p/Course/40001")');page.wait_for_timeout(350)
+ assert 'AUTH UNKNOWN' in panel.inner_text() and json.loads(download('Readiness JSON'))['eventCount']==0
+ assert set(req)=={base,base+'?login',base+'?pilot',home,noauth},req
  b.close()
-print('R29-R35 synthetic readiness and affected regression tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('R36-R44 synthetic route/timing contract and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
