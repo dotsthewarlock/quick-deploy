@@ -1,77 +1,82 @@
-import json, pathlib, tempfile, hashlib
+import json,pathlib,hashlib,zipfile,io
 from playwright.sync_api import sync_playwright
 P=pathlib.Path(__file__).parent
 src=(P/'edsby-diagnostics.user.js').read_text()
 schema=json.loads((P/'diagnostics.schema.json').read_text())
 secret='PRIVATE_SENTINEL_92741'
 base='http://127.0.0.1:8765/edsby-synthetic-fixture'
-fixture=f"""<!doctype html><html lang=en><meta charset=utf-8><main data-labs-fixture-native="1" data-page="home"><div data-labs-native-item><article data-labs-feed-item>{secret}</article><button id="native">{secret}</button><a href="#{secret}">link</a><div data-labs-loading hidden>loading</div><div id="scroll" style="height:40px;overflow:auto"><div style="height:150px">scroll</div></div></div><div data-labs-extension data-labs-native-item><button id="ext">extension</button><article data-labs-feed-item>injected</article></div><input type=hidden value="{secret}"></main></html>"""
+fixture=f'''<!doctype html><html lang=en><meta charset=utf-8><main data-labs-fixture-native="1" data-page="home"><div data-labs-native-item><article data-labs-feed-item>{secret}</article><button id="native">{secret}</button><button disabled>disabled</button><a href="#{secret}">link</a><div data-labs-loading hidden>loading</div><div id="scroll" style="height:40px;overflow:auto"><div style="height:150px">scroll</div></div></div><div data-labs-extension data-labs-native-item><button id="ext">extension</button><article data-labs-feed-item>injected</article></div><input type=hidden value="{secret}"></main></html>'''
 with sync_playwright() as p:
  b=p.chromium.launch()
  assert b.version=='159.0.8154.6',b.version
  ctx=b.new_context(accept_downloads=True,viewport={'width':390,'height':700})
+ ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='http://127.0.0.1:8765')
  req=[]
  def route(r):
   req.append(r.request.url)
-  if r.request.url==base: r.fulfill(status=200,content_type='text/html',body=fixture)
-  elif r.request.url=='http://127.0.0.1:8765/edsby-synthetic-fixture?login': r.fulfill(status=200,content_type='text/html',body=fixture.replace('<main','<input type=password value="'+secret+'"><main',1))
-  else: r.abort()
+  if r.request.url==base:r.fulfill(status=200,content_type='text/html',body=fixture)
+  elif r.request.url==base+'?login':r.fulfill(status=200,content_type='text/html',body=fixture.replace('<main','<input type=password value="'+secret+'"><main',1))
+  else:r.abort()
  ctx.route('**/*',route)
  page=ctx.new_page()
- # F1 authentication and non-target host hold. No actual provider traffic.
  page.goto(base+'?login');page.add_script_tag(content=src)
  assert page.locator('[data-labs-diagnostics]').count()==0
  page.goto(base);page.add_script_tag(content=src)
- # Closed shadow root: keyboard/coordinate testing via browser accessibility and screenshots.
- # Playwright cannot pierce a closed root; use host rectangle and keyboard tab traversal.
- assert page.locator('[data-labs-diagnostics]').count()==1
- # Access native browser accessibility via CDP, and trusted clicks by AX-derived bounds.
- cdp=ctx.new_cdp_session(page)
- def click_button(name):
-  nodes=cdp.send('Accessibility.getFullAXTree')['nodes']
-  n=next(n for n in nodes if n.get('role',{}).get('value')=='button' and n.get('name',{}).get('value')==name)
-  assert n.get('backendDOMNodeId')
-  box=cdp.send('DOM.getBoxModel',{'backendNodeId':n['backendDOMNodeId']})['model']['content']
-  page.mouse.click(sum(box[::2])/4,sum(box[1::2])/4)
- def export():
-  with page.expect_download() as d:click_button('Export JSON')
-  return json.loads(pathlib.Path(d.value.path()).read_text())
- assert export()['events']==[]
- click_button('Start')
- page.locator('#native').click()
- page.locator('#ext').click()
+ panel=page.locator('[data-labs-diagnostics]')
+ def click(name):panel.get_by_role('button',name=name,exact=True).click()
+ def download(name):
+  with page.expect_download() as d:click(name)
+  return pathlib.Path(d.value.path()).read_bytes()
+ def export():return json.loads(download('Export JSON'))
+ assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
+ assert len(export()['events'])>=2
+ click('Diagnostics');assert not panel.locator('pre').is_visible()
+ click('Diagnostics');assert panel.locator('pre').is_visible()
+ page.locator('#native').click();page.locator('#ext').click()
  for typ in ['child-activity','classroom','school-news']:
   page.locator('main').evaluate('(e,t)=>e.setAttribute("data-page",t)',typ)
   page.wait_for_timeout(180)
- page.locator('[data-labs-loading]').evaluate('e=>e.hidden=false')
- page.wait_for_timeout(180)
- click_button('Snapshot')
- click_button('Pause')
+ page.locator('[data-labs-loading]').evaluate('e=>e.hidden=false');page.wait_for_timeout(180)
+ click('Snapshot');click('Off')
  data=export()
- assert secret not in json.dumps(data)
- assert set(data)==set(schema['required'])
- assert len([e for e in data['events'] if e['type']=='click'])==1
+ assert data['mode']=='off' and len([e for e in data['events'] if e['type']=='click'])==1
  assert {e['page'] for e in data['events']} >= {'home','child-activity','classroom','school-news'}
- assert any(e['type']=='structure' and e['metrics']=={'visibleItems':1,'buttons':1,'loading':True} for e in data['events'])
+ assert any(e['type']=='structure' and e['metrics']['visibleItems']==1 and e['metrics']['buttons']==2 and e['metrics']['disabledButtons']==1 and e['metrics']['loading'] for e in data['events'])
  assert len([e for e in data['events'] if e['type']=='transition'])==3
+ page.locator('#native').click();page.locator('main').evaluate('e=>e.setAttribute("data-page","home")');page.wait_for_timeout(1200)
  assert export()==data
- # Verify closed-root controls remain in viewport, semantic names and 48px targets.
- for name in ['Start','Pause','Snapshot','Export JSON','Clear']:
-  n=next(n for n in cdp.send('Accessibility.getFullAXTree')['nodes'] if n.get('name',{}).get('value')==name and n.get('role',{}).get('value')=='button')
-  box=cdp.send('DOM.getBoxModel',{'backendNodeId':n['backendDOMNodeId']})['model']['border']
-  assert max(box[1::2])-min(box[1::2])>=48
-  assert min(box[::2])>=0 and max(box[::2])<=390
- click_button('Clear');assert export()['events']==[]
- click_button('Start')
- # F7 bounded stress via repeated trusted snapshot action.
- for _ in range(2010):click_button('Snapshot')
- data=export()
- assert len(data['events'])==2000 and data['droppedEvents']>0
- assert len(json.dumps(data).encode())<1048576 and secret not in json.dumps(data)
+ click('Copy JSON');page.wait_for_timeout(200);assert json.loads(page.evaluate('navigator.clipboard.readText()'))==data
+ raw=download('Export ZIP')
+ with zipfile.ZipFile(io.BytesIO(raw)) as z:
+  assert z.testzip() is None and set(z.namelist())=={'diagnostics.json','summary.txt','environment.json','schema.json'}
+  assert json.loads(z.read('diagnostics.json'))==data and json.loads(z.read('schema.json'))==schema
+  assert json.loads(z.read('environment.json'))['snapshotId']==data['snapshotId']
+  assert data['snapshotId'] in z.read('summary.txt').decode()
+  assert all(secret.encode() not in z.read(n) for n in z.namelist())
+ assert secret not in json.dumps(data) and secret not in panel.locator('pre').inner_text()
+ assert 'EDSBY_DIAGNOSTICS_BEGIN' in panel.locator('pre').inner_text() and 'EDSBY_DIAGNOSTICS_END' in panel.locator('pre').inner_text()
+ assert panel.locator('pre').evaluate('e=>e.clientHeight<=96&&e.scrollHeight>=e.clientHeight')
+ click('Normal');page.locator('#native').click();page.wait_for_timeout(180)
+ assert export()['events'][-1]['metrics']['kind']=='other'
+ click('Aggressive');click('Clear')
+ # Stress trusted snapshot clicks; bypass AX iteration with the actual DOM button locator.
+ for _ in range(5010):click('Snapshot')
+ click('Off');data=export()
+ assert len(data['events'])==5000 and data['droppedEvents']>0 and len(json.dumps(data).encode())<2097152
+ assert len(panel.locator('pre').inner_text().encode())<=12288
+ assert len(panel.locator('pre').inner_text().splitlines())<=103
+ assert set(data)==set(schema['required'])
  for e in data['events']:
   assert set(e)=={'seq','elapsedMs','type','page','metrics'}
-  assert e['type'] in ['start','pause','transition','structure','click','scroll','error']
-  assert set(e['metrics']) <= {'visibleItems','buttons','loading','kind','from','code'}
+  allowed=next(x['then']['properties']['metrics'] for x in schema['properties']['events']['items']['allOf'] if x['if']['properties']['type']['const']==e['type'])
+  assert set(e['metrics'])==set(allowed['required'])
+ for name in ['Diagnostics','Aggressive','Normal','Off','Snapshot','Clear','Copy JSON','Export JSON','Export ZIP']:
+  box=panel.get_by_role('button',name=name,exact=True).bounding_box()
+  assert box['height']>=48 and box['x']>=0 and box['x']+box['width']<=390
+ page.reload();page.add_script_tag(content=src)
+ assert panel.get_by_role('button',name='Off').get_attribute('aria-pressed')=='true' and export()['events']==[]
+ click('Aggressive');page.locator('body').evaluate('e=>{let i=document.createElement("input");i.type="password";i.value="PRIVATE_SENTINEL_92741";e.append(i)}')
+ assert panel.count()==0
  assert set(req)=={base,base+'?login'},req
  b.close()
-print('F1-F7 synthetic browser tests passed; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('R1-R18 synthetic logging/export tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())

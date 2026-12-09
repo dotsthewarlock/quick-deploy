@@ -6,14 +6,16 @@
     "schemaVersion",
     "scriptVersion",
     "events",
-    "droppedEvents"
+    "droppedEvents",
+    "mode",
+    "snapshotId"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "const": 2
     },
     "scriptVersion": {
-      "const": "0.1.0"
+      "const": "0.1.1"
     },
     "droppedEvents": {
       "type": "integer",
@@ -21,7 +23,7 @@
     },
     "events": {
       "type": "array",
-      "maxItems": 2000,
+      "maxItems": 5000,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -43,8 +45,7 @@
           },
           "type": {
             "enum": [
-              "start",
-              "pause",
+              "mode",
               "transition",
               "structure",
               "click",
@@ -91,12 +92,30 @@
                     },
                     "loading": {
                       "type": "boolean"
+                    },
+                    "mutations": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "disabledButtons": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "readyMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
                     }
                   },
                   "required": [
                     "visibleItems",
                     "buttons",
-                    "loading"
+                    "loading",
+                    "mutations",
+                    "disabledButtons",
+                    "readyMs"
                   ],
                   "additionalProperties": false
                 }
@@ -192,44 +211,6 @@
             "if": {
               "properties": {
                 "type": {
-                  "const": "start"
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "metrics": {
-                  "type": "object",
-                  "properties": {},
-                  "required": [],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "type": {
-                  "const": "pause"
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "metrics": {
-                  "type": "object",
-                  "properties": {},
-                  "required": [],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "type": {
                   "const": "scroll"
                 }
               }
@@ -244,9 +225,49 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "mode"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "aggressive",
+                        "normal",
+                        "off"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         ]
       }
+    },
+    "mode": {
+      "enum": [
+        "aggressive",
+        "normal",
+        "off"
+      ]
+    },
+    "snapshotId": {
+      "type": "string",
+      "pattern": "^snapshot-[0-9]+$"
     }
   }
 }
