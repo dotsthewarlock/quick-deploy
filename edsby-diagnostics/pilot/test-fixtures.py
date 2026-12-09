@@ -80,7 +80,41 @@ with sync_playwright() as p:
  page.wait_for_timeout(350);blocked('SUSPENDED')
  open_fixture(child,mobile.replace('xds-controls-sidebar-wrap-controls-logout" role="button"','xds-controls-sidebar-wrap-controls-profile" role="link" aria-label="Profile"'))
  assert ready()['recording']=='ON'
+ # Child-only mobile Home variant: no parent anchor; native Home and Messages
+ # must share a bar and the existing native account corroboration must survive.
+ mobile_home=mobile.replace('<div class="MasterMobileControls-messages"', '<div class="MasterMobileControls-home" role="navigation" aria-label="Home"></div><div class="MasterMobileControls-messages"')
+ no_parent=";document.querySelector('#parent').remove()"
+ open_fixture(child,mobile_home+no_parent)
+ assert ready()['recording']=='ON' and ready()['guards']['parent']=='OK'
+ assert export()['events']
+ # Missing Home, mismatched role, and split navigation bars fail closed.
+ for variant in [mobile,mobile_home.replace('aria-label="Home"','aria-label="Other"'),mobile_home.replace('role="navigation" aria-label="Home"','role="button" aria-label="Home"'),mobile_home.replace('aria-label="Home"></div><div class="MasterMobileControls-messages"','aria-label="Home"></div></div><div class="xds-MasterMobileControls-tabBar"><div class="MasterMobileControls-messages"')]:
+  open_fixture(child,variant+no_parent);blocked('STARTUP');assert ready()['guards']['parent']=='NO'
+ open_fixture(child,mobile_home+no_parent)
+ page.evaluate("document.querySelector('.MasterMobileControls-home').remove()")
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
+ blocked('SUSPENDED')
+ page.evaluate("document.querySelector('.xds-MasterMobileControls-tabBar').insertAdjacentHTML('afterbegin','<div class=MasterMobileControls-home role=navigation aria-label=Home></div>')")
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=ON')",timeout=4000)
+ assert any(e['type']=='recovery' and e['metrics']['guardMask']&32 for e in export()['events'])
+ page.evaluate("document.querySelector('.UserSidebar-wrap-controls').remove()")
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
+ blocked('SUSPENDED')
+ open_fixture(child,mobile_home+no_parent)
+ page.evaluate("document.querySelector('.MasterMobileControls-messages').remove()")
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
+ blocked('SUSPENDED')
+ open_fixture(child,mobile_home+no_parent)
+ page.evaluate('document.body.append(Object.assign(document.createElement("input"),{type:"password"}))')
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('AUTH_WAIT')",timeout=4000)
+ blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ # Other routes keep the exact existing parent-anchor requirement.
+ for url in [place,course,safe,messages]:
+  open_fixture(url,mobile_home+no_parent);blocked('STARTUP');assert ready()['guards']['parent']=='NO'
  # Preference only, remains Off after reload and navigation.
+ # Isolate from the preceding deliberately rejected non-child context.
+ open_fixture(child)
+ assert ready()['recording']=='ON'
  click('Off');data=export()
  page.evaluate('history.pushState(null,"","/p/Place/900003")');page.wait_for_timeout(600)
  assert export()==data
@@ -148,4 +182,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages} for u,t in requests),requests
  b.close()
-print('v0.1.4.4 instrumentation, expanded route guards, compact summary and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.1.4.5 instrumentation, expanded route guards, compact summary and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
