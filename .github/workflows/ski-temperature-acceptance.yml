@@ -1,0 +1,226 @@
+name: Ski Outlook v0.8.3 temperature display acceptance
+on:
+  push:
+    branches: ['ski-validate-v083']
+    paths: ['.github/workflows/ski-temperature-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  display:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact artifact, protected contracts and display conversions
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object ski-outlook/index.html)" = "0d22f788b0f5a41d0c318a3f075a8df104f5a66c"
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          s=pathlib.Path('ski-outlook/index.html').read_text()
+          b=subprocess.check_output(['git','show','61c6f18092845a1b381ab8cdb3d52435f441a084:ski-outlook/index.html']).decode()
+          script=re.search(r'<script>([\s\S]*?)</script>',s).group(1)
+          old=re.search(r'<script>([\s\S]*?)</script>',b).group(1)
+          assert re.search(r'connect-src[^;]+',s).group()==re.search(r'connect-src[^;]+',b).group()
+          assert 'v0.8.3' in s and 'v0.8.2' not in s
+          blocks=[("function metrics(","const PROFILES="),("function extraURL(","function appendForecastEvidence("),("function assess(","const CLIMATE="),("const CLIMATE=","function climateAt("),("const SCI_CLAMP=","function sciDetail("),("function relevantJobs(","function autoEligible("),("function validatedWeather(","async function hydrateCache("),("async function refreshWeather(","function openSettings("),("function applyPlan(p)","restorePlan();cacheReady=initWeatherCache();")]
+          def cut(t,a,z):return t.split(a,1)[1].split(z,1)[0]
+          for a,z in blocks:assert cut(script,a,z)==cut(old,a,z),a
+          def line(t,name):return next(l for l in t.splitlines() if l.startswith('function '+name+'(') or l.startswith('async function '+name+'('))
+          for name in ['storageRead','storageWrite','storageDelete','normalizePlan','fetchWeather','fetchExtra']:assert line(script,name)==line(old,name),name
+          assert "units:['K','mm','cm']" in script
+          assert all(x in s for x in ["≤6°C</span>","≤42.8°F</span>","≤−2.5°C</span>","≤27.5°F</span>","≤48°C·h</span>","≤86.4°F·h</span>"])
+          assert cut(script,"function temperaturePair(","function temperatureLines(")==cut(old,"function temperaturePair(","function temperatureTile(")
+          assert script.count("temperaturePair(")==2
+          assert "temperatureText('Preceding 72h thaw',[z.thaw72],'degree-hours')" in script and "temperatureText('Daily thaw',[z.thaw],'degree-hours')" in script
+          pathlib.Path('/tmp/ski-v082.js').write_text(script)
+          subprocess.run(['node','--check','/tmp/ski-v082.js'],check=True)
+          helpers=['function temperaturePair('+cut(script,'function temperaturePair(','function temperatureTile('), 'function appendForecastEvidence('+cut(script,'function appendForecastEvidence(','function requestPlan(')]
+          helpers += [line(script,n) for n in ['temperatureLines','temperatureText','temperatureTile','fmt','tile','rangeText','signalDetail','sciDetail','forecastSummary']]
+          pathlib.Path('/tmp/ski-temp-functions.js').write_text('\n'.join(helpers))
+          print('PROTECTED_CONTRACTS=16 CSP=unchanged SYNTAX=pass')
+          PY
+          cat >> /tmp/ski-temp-functions.js <<'JS'
+
+          const assert=require('node:assert/strict');
+          const finite=x=>typeof x==='number'&&Number.isFinite(x);
+          const el=(tag,text,cls)=>({tag,text:text??'',cls:cls??'',children:[],classList:{add(v){this.value=v}},append(...a){this.children.push(...a)}});
+          const flatten=n=>[n.text,...n.children.flatMap(c=>flatten(c))].join(' ');
+          const RES={stowe:{tz:'America/New_York'}},ELEV={stowe:[390,1100]};
+          const climateAt=()=>[20,80,5,24,10,40,12,20],elevationDay=()=>[{temp:-5,depth:22},{temp:-10,depth:30}],regionalDay=()=>({temp:0,snow:2,rain:0}),anomalyAt=()=>({start:'2027-01-04',values:[4.6,2,-1]});
+          const sciDay=()=>({value:80,kind:'weekly',m0:80,m1:80,m2:80,w:0,a:{kind:'weekly',start:'2027-01-04',values:[4.6,2,-1]},adj:-1,h:80}),sciRound=x=>String(x),SCI_LABEL={weekly:'Weekly estimate'},observationSummary=()=>null;
+          const cases=[
+           [[0],'absolute','0°C / 32°F'],[[-5],'absolute','-5°C / 23°F'],[[-40],'absolute','-40°C / -40°F'],[[6],'absolute','6°C / 42.8°F'],[[-2.5],'absolute','-2.5°C / 27.5°F'],[[4.9,4.6],'anomaly','+4.6–+4.9°C / +8.3–+8.8°F'],[[1.8],'anomaly','+1.8°C / +3.2°F'],[[-5,5],'anomaly','-5–+5°C / -9–+9°F'],[[0],'anomaly','0°C / 0°F'],[[48],'degree-hours','48°C·h / 86.4°F·h'],[[0,12],'degree-hours','0–12°C·h / 0–21.6°F·h'],[[null],'absolute','—'],[[-0.001,0],'anomaly','0°C / 0°F'],[[],'degree-hours','—']
+           ];
+           for(const [a,k,want] of cases)assert.equal(temperaturePair(a,k),want);
+           assert.equal(temperaturePair([NaN,Infinity,null]),'—');
+           const g={resort_id:'stowe'},rows=[{m:{snow:1,snow72:3,rain:0,thaw:48},date:'2027-01-09'}],models=[{w:0,a:{kind:'weekly',values:[4.6,2,-1]}}];
+           const walk=n=>[n,...n.children.flatMap(walk)],check=(root,wants)=>{const found=walk(root).filter(n=>n.cls==='temperature-lines');assert.deepEqual(found.map(n=>n.children.map(c=>c.text)),wants);for(const n of found){assert.equal(n.children[0].cls,'temperature-c');if(n.children.length===2)assert.equal(n.children[1].cls,'temperature-f')}};
+           check(temperatureLines([null],'absolute'),[['—']]);
+           check(temperatureLines([4.6,4.9],'anomaly'),[['+4.6–+4.9°C','+8.3–+8.8°F']]);
+           check(forecastSummary(g,rows,models,{}),[['48°C·h','86.4°F·h'],['+4.6°C','+8.3°F']]);
+           const main=flatten(forecastSummary(g,rows,models,{}));
+           assert.ok(main.includes('48°C·h')&&main.includes('86.4°F·h')&&main.includes('+4.6°C')&&main.includes('+8.3°F'));
+           const seasonal=flatten(forecastSummary(g,[{date:'2027-03-15'}],[{w:0,a:{kind:'monthly',values:[1.8,2,-1]}}],{}));
+           assert.ok(seasonal.includes('+1.8°C')&&seasonal.includes('+3.2°F')&&!seasonal.includes('Forecast snowfall'));
+           const evidence=el('div');appendForecastEvidence(evidence,g,'2027-01-06',1,{});
+           check(evidence,[['12°C·h','21.6°F·h'],['-5°C','23°F'],['-10°C','14°F'],['0°C','32°F']]);
+           const ext=el('div');appendForecastEvidence(ext,g,'2027-01-26',21,{});
+           check(ext,[['12°C·h','21.6°F·h'],['+4.6°C','+8.3°F']]);
+           const signal=flatten(signalDetail(g,rows,[{kind:'weekly',values:[4.6,2,-1]}],{}));
+           assert.ok(signal.includes('+4.6°C')&&signal.includes('+8.3°F')&&!signal.includes(' K'));
+           const detail=flatten(sciDetail(g,rows[0],{}));assert.ok(detail.includes('+4.6°C')&&detail.includes('+8.3°F'));
+           console.log('TEMPERATURE_CONVERSIONS=15 STACKED_SURFACES=6 PASS')
+          JS
+          node /tmp/ski-temp-functions.js
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Maintained test dependencies
+        run: |
+          python -m venv /tmp/ski-validate
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/ski-validate/bin/python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          /tmp/ski-validate/bin/python -m pip check
+          echo /tmp/ski-validate/bin >> "$GITHUB_PATH"
+      - name: Dependency advisory check
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(['python','-m','pip','list','--format=json']))
+          q=[{'package':{'ecosystem':'PyPI','name':p['name']},'version':p['version']} for p in packages]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':q}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=45) as f: result=json.load(f)['results']
+          assert len(result)==len(q)
+          assert not [(p['name'],v['id']) for p,r in zip(packages,result) for v in r.get('vulns',[])], 'Advisories require applicability assessment'
+          PY
+      - name: Bounded headless-only Chromium compatibility
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          result=pass
+          # Adopt only for compatible pinned browsers; keep native/full-browser contracts local.
+          # Reuse opportunistically in authorized milestones, never by mass migration.
+          # Use runner libraries only when the exact browser successfully launches.
+          # Full supported host provisioning remains the fallback, never a skipped gate.
+          echo 'PROVISION_HEADLESS_START budget=90s mode=runner-libraries'
+          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium; then
+            if timeout --kill-after=5s 15s python -c "$probe"; then
+              echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+            else
+              rc=$?
+              echo "PROVISION_HEADLESS_PROBE_FAILED rc=$rc"
+              result=fallback
+            fi
+          else
+            rc=$?
+            echo "PROVISION_HEADLESS_INSTALL_FAILED rc=$rc"
+            result=fallback
+          fi
+          if [[ "$result" == fallback ]]; then
+            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
+            echo 'PROVISION_FALLBACK_START budget=120s'
+            if timeout --kill-after=5s 120s python -m playwright install --with-deps chromium; then
+              if timeout --kill-after=5s 15s python -c "$probe"; then
+                echo 'PROVISION_FALLBACK=pass'
+              else
+                rc=$?
+                echo "::error::Fallback browser identity probe failed rc=$rc"
+                exit "$rc"
+              fi
+            else
+              rc=$?
+              echo "::error::Fallback browser provisioning failed rc=$rc"
+              exit "$rc"
+            fi
+          fi
+      - name: Verify browser identity
+        timeout-minutes: 1
+        run: |
+          timeout --kill-after=5s 15s python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              print("Chromium",b.version,"default headless launch; full-browser reference",p.chromium.executable_path)
+              assert b.version=="159.0.8154.6",b.version
+              b.close()
+          PY
+      - name: Stacked temperature responsive browser acceptance
+        run: |
+          mkdir -p /tmp/ski-smoke
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          import pathlib
+          url='https://ski-validation.example/'
+          source=pathlib.Path('ski-outlook/index.html').read_bytes()
+          errors=[];unexpected=[]
+          def route(r):
+              if r.request.url==url:return r.fulfill(body=source,content_type='text/html')
+              unexpected.append(r.request.url);return r.abort()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              ctx=browser.new_context(viewport={'width':390,'height':844})
+              ctx.route('**/*',route)
+              ctx.add_init_script("Date.now=()=>Date.parse('2027-01-05T18:00:00Z')")
+              page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url);page.evaluate('cacheReady')
+              page.evaluate("""async()=>{
+                const make=(id,start,end)=>({id,resort_id:'stowe',label:'Synthetic '+id,window_start:start,window_end_inclusive:end,ski_dates:[],status:'planned'});
+                applyPlan(normalizePlan({schema_version:'ski-trip-plan-1.0.0',resorts:[{id:'stowe'}],groups:[make('near','2027-01-07','2027-01-07'),make('weekly','2027-01-25','2027-02-01'),make('seasonal','2027-03-15','2027-03-15')]}));
+                await Promise.resolve();cancelStartup();
+                const t=Array.from({length:24*17},(_,i)=>Date.parse('2027-01-01T00:00:00Z')/1000+i*3600);
+                const a=v=>t.map(()=>v),member=[a(2),a(70),a(.2),a(0),a(12)];
+                const record={received:Date.now(),at:Date.now(),errors:[],ens:{t,members:Array.from({length:10},()=>member),received:Date.now(),ensemble:true},weekly:{received:Date.now(),rows:[{t:['2027-01-25','2027-02-01'],a:[[4.6,4.9],[0,0],[-1,-.8]]}]},monthly:{received:Date.now(),rows:[{t:['2027-03-01'],a:[[1.8],[0],[2.2]]}]},elevation:{received:Date.now(),rows:[{t,a:[a(-5),a(.22)]},{t,a:[a(-10),a(.30)]}]},regional:{received:Date.now(),rows:[{t,a:[a(0),a(.2),a(0)]}]}};
+                weather.set('stowe',record);render();
+              }""")
+              assert page.locator('#groups .trip').count()==3
+              def verify(root):
+                  result=root.evaluate("""e=>[...e.querySelectorAll('.temperature-lines')].filter(n=>n.getClientRects().length).map(n=>{
+                      const c=n.querySelector('.temperature-c'),f=n.querySelector('.temperature-f');
+                      if(!f)return {ok:c.textContent==='—',c:c.textContent,f:''};
+                      const a=c.getBoundingClientRect(),b=f.getBoundingClientRect(),rc=document.createRange(),rf=document.createRange();
+                      rc.selectNodeContents(c);rf.selectNodeContents(f);
+                      const ca=rc.getBoundingClientRect(),fb=rf.getBoundingClientRect();
+                      return {c:c.textContent,f:f.textContent,ok:getComputedStyle(c).display==='block'&&getComputedStyle(f).display==='block'&&b.top>=a.bottom-.5&&Math.abs(a.left-b.left)<1&&parseFloat(getComputedStyle(c).fontSize)>=parseFloat(getComputedStyle(f).fontSize)&&ca.right<=a.right+1&&fb.right<=b.right+1}
+                  })""")
+                  assert result and all(r['ok'] for r in result),result
+                  return [(r['c'],r['f']) for r in result]
+              def select(i):
+                  page.locator('#groups .trip>details>summary').nth(i).click()
+              for width,height in [(320,800),(390,844),(1280,900)]:
+                  page.set_viewport_size({'width':width,'height':height})
+                  for i,want in enumerate([('48°C·h','86.4°F·h'),('+4.6–+4.9°C','+8.3–+8.8°F'),('+1.8°C','+3.2°F')]):
+                      row=page.locator('#groups .trip>details').nth(i)
+                      if width>=840:
+                          select(i);root=page.locator('#detail-pane')
+                      else:
+                          page.locator('#groups .trip>details').evaluate_all('(xs)=>xs.forEach(x=>x.open=false)')
+                          select(i);root=row.locator('.trip-body')
+                      expect(root).to_be_visible()
+                      assert want in verify(root),(width,i,verify(root))
+                      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                      if i==1:page.screenshot(path=f'/tmp/ski-smoke/stacked-{width}.png',full_page=True)
+              page.locator('#manage').click()
+              page.locator('#trip-diagnostics details').evaluate_all('(xs)=>xs.forEach(x=>x.open=true)')
+              page.locator('#method').evaluate('(x)=>x.open=true')
+              pairs=verify(page.locator('#settings-dialog'))
+              assert all(x in pairs for x in [('-5°C','23°F'),('-10°C','14°F'),('0°C','32°F'),('≤6°C','≤42.8°F'),('≤48°C·h','≤86.4°F·h'),('≤−2.5°C','≤27.5°F')]),pairs
+              assert not errors,errors
+              assert not unexpected,unexpected
+              browser.close()
+          print('STACKED_RESPONSIVE=320,390,1280 DIAGNOSTICS=pass')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ski-v083-temperature-smoke
+          path: /tmp/ski-smoke
+          if-no-files-found: ignore
