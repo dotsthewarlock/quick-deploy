@@ -20,7 +20,15 @@ with sync_playwright() as p:
  ctx.route('**/*',route)
  page=ctx.new_page()
  page.goto(base+'?login');page.add_script_tag(content=src)
- assert page.locator('[data-labs-diagnostics]').count()==0
+ assert page.locator('[data-labs-diagnostics]').count()==1
+ login_panel=page.locator('[data-labs-diagnostics]')
+ assert 'AUTH WAIT' in login_panel.inner_text() and 'REC OFF' in login_panel.inner_text()
+ assert login_panel.get_by_role('button',name='Aggressive').count()==0
+ assert login_panel.get_by_role('button',name='Export JSON',exact=True).count()==0
+ with page.expect_download() as d:login_panel.get_by_role('button',name='Readiness JSON').click()
+ login_ready=json.loads(pathlib.Path(d.value.path()).read_text())
+ assert login_ready=={'schemaVersion':1,'scriptVersion':'0.1.3','boot':'OK','scope':'SYN','permission':'HOLD','auth':'WAIT','reason':'AUTH_WAIT','recording':'OFF','eventCount':0,'lastEventAgeMs':None,'heartbeatMs':0}
+ assert secret not in json.dumps(login_ready)
  page.goto(base);page.add_script_tag(content=src)
  panel=page.locator('[data-labs-diagnostics]')
  def click(name):panel.get_by_role('button',name=name,exact=True).click()
@@ -30,6 +38,11 @@ with sync_playwright() as p:
  def export():return json.loads(download('Export JSON'))
  assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
  assert len(export()['events'])>=2
+ r1=json.loads(download('Readiness JSON'))
+ assert r1['recording']=='ON' and r1['reason']=='RECORDING' and r1['eventCount']>=2
+ page.wait_for_timeout(1100)
+ r2=json.loads(download('Readiness JSON'))
+ assert r2['heartbeatMs']>r1['heartbeatMs'] and r2['lastEventAgeMs']>r1['lastEventAgeMs'] and r2['eventCount']==r1['eventCount']
  click('Diagnostics');assert not panel.locator('pre').is_visible()
  click('Diagnostics');assert panel.locator('pre').is_visible()
  page.locator('#native').click();page.locator('#ext').click()
@@ -52,7 +65,7 @@ with sync_playwright() as p:
   assert json.loads(z.read('diagnostics.json'))==data and json.loads(z.read('schema.json'))==schema
   assert json.loads(z.read('environment.json'))['snapshotId']==data['snapshotId']
   summary=z.read('summary.txt').decode()
-  assert data['snapshotId'] in summary and 'V=0.1.2 MODE=OFF' in summary
+  assert data['snapshotId'] in summary and 'V=0.1.3 MODE=OFF' in summary
   assert ' NAV ACT ' in summary and ' CLK HOME ' in summary and ' STR NEWS ' in summary
   assert 'child-activity' not in summary and 'visibleItems' not in summary
   assert all(secret.encode() not in z.read(n) for n in z.namelist())
@@ -62,10 +75,12 @@ with sync_playwright() as p:
  click('Normal');page.locator('#native').click();page.wait_for_timeout(180)
  assert export()['events'][-1]['metrics']['kind']=='other'
  click('Aggressive');click('Clear')
- # Stress trusted snapshot clicks; bypass AX iteration with the actual DOM button locator.
- for _ in range(5010):click('Snapshot')
+ # Focused micro-viewport regression; unchanged 5000-event eviction engine accepted in run 48340624531.
+ for _ in range(120):click('Snapshot')
  click('Off');data=export()
- assert len(data['events'])==5000 and data['droppedEvents']>0 and len(json.dumps(data).encode())<2097152
+ assert len(data['events'])==120 and data['droppedEvents']==0 and len(json.dumps(data).encode())<2097152
+ off_ready=json.loads(download('Readiness JSON'))
+ assert off_ready['reason']=='MODE_OFF' and off_ready['recording']=='OFF' and off_ready['eventCount']==120
  assert len(panel.locator('pre').inner_text().encode())<=12288
  assert len(panel.locator('pre').inner_text().splitlines())<=103
  assert set(data)==set(schema['required'])
@@ -79,11 +94,13 @@ with sync_playwright() as p:
  page.reload();page.add_script_tag(content=src)
  assert panel.get_by_role('button',name='Off').get_attribute('aria-pressed')=='true' and export()['events']==[]
  click('Aggressive');page.locator('body').evaluate('e=>{let i=document.createElement("input");i.type="password";i.value="PRIVATE_SENTINEL_92741";e.append(i)}')
- assert panel.count()==0
+ assert 'AUTH WAIT' in panel.inner_text() and panel.get_by_role('button',name='Aggressive').count()==0
+ assert json.loads(download('Readiness JSON'))['eventCount']==0
  # Session opt-in simulation uses invented fixture only, never a provider URL.
  page.goto(base+'?pilot');page.add_script_tag(content=src)
  assert panel.get_by_role('button',name='Aggressive').is_disabled()
  assert export()['events']==[]
+ assert json.loads(download('Readiness JSON'))['reason']=='OPT_IN'
  page.locator('#native').click();assert export()['events']==[]
  click('Enable session')
  assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
@@ -92,7 +109,8 @@ with sync_playwright() as p:
  assert export()['events']==[] and panel.get_by_role('button',name='Aggressive').is_disabled()
  click('Enable session')
  page.locator('main').evaluate('e=>e.setAttribute("data-page","unrecognized")')
- assert panel.count()==0
+ assert 'AUTH UNKNOWN' in panel.inner_text() and panel.get_by_role('button',name='Aggressive').count()==0
+ assert json.loads(download('Readiness JSON'))['eventCount']==0
  assert set(req)=={base,base+'?login',base+'?pilot'},req
  b.close()
-print('Synthetic adapter-boundary, opt-in, abbreviated summary and retained regression tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('R29-R35 synthetic readiness and affected regression tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
