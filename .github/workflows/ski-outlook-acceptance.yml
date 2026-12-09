@@ -314,8 +314,20 @@ jobs:
               with zipfile.ZipFile(z,'w',compression=zipfile.ZIP_DEFLATED) as a:a.writestr('plan.json',raw)
               page.locator('#file').set_input_files({'name':'plan.zip','mimeType':'application/zip','buffer':z.getvalue()})
               expect(page.locator('#workspace')).to_be_visible()
-              page.wait_for_function("()=>document.getElementById('status').textContent.startsWith('No requests needed') && !busy",timeout=15000)
-              assert len(requests)==count
+              # The original window reintroduces Jan 8 (3 days away). Its elevation
+              # source was excluded by the Jan 9-only edit, so it is now stale.
+              # Check the exact differential rather than assuming all sources are fresh.
+              restored=page.evaluate("""async()=>{await hydrateCache();return dueJobs(plan,true).map(j=>[j.id,j.kind])}""")
+              assert restored==[['stowe','elevation']],restored
+              try:
+                  page.wait_for_function("()=>document.getElementById('status').textContent.startsWith('Refresh completed') && !busy",timeout=15000)
+              except Exception:
+                  print('ZIP_RESTORE_STATE',page.evaluate("()=>({status:document.getElementById('status').textContent,weather:document.getElementById('weather-status').textContent,eligible:autoEligible(),started:autoStarted,busy,requests:dueJobs(plan,true).map(j=>[j.id,j.kind])})"))
+                  raise
+              assert len(requests)==count+1,(len(requests),count)
+              assert 'elevation' in parse_qs(urlparse(requests[-1]).query),requests[-1]
+              count=len(requests)
+              expect(page.locator('#weather-status')).to_contain_text('sources fresh')
               page.evaluate("localStorage.setItem('unrelated-app-test','retain')")
               page.locator('#manage').click();page.locator('[data-setting=data]').click();page.locator('#delete-data').click();page.locator('#cancel-delete').click()
               assert page.evaluate('(k)=>localStorage.getItem(k)!==null',key)
