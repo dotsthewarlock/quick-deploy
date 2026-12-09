@@ -14,7 +14,7 @@ with sync_playwright() as p:
  req=[]
  def route(r):
   req.append(r.request.url)
-  if r.request.url==base:r.fulfill(status=200,content_type='text/html',body=fixture)
+  if r.request.url in {base,base+'?pilot'}:r.fulfill(status=200,content_type='text/html',body=fixture)
   elif r.request.url==base+'?login':r.fulfill(status=200,content_type='text/html',body=fixture.replace('<main','<input type=password value="'+secret+'"><main',1))
   else:r.abort()
  ctx.route('**/*',route)
@@ -51,7 +51,10 @@ with sync_playwright() as p:
   assert z.testzip() is None and set(z.namelist())=={'diagnostics.json','summary.txt','environment.json','schema.json'}
   assert json.loads(z.read('diagnostics.json'))==data and json.loads(z.read('schema.json'))==schema
   assert json.loads(z.read('environment.json'))['snapshotId']==data['snapshotId']
-  assert data['snapshotId'] in z.read('summary.txt').decode()
+  summary=z.read('summary.txt').decode()
+  assert data['snapshotId'] in summary and 'V=0.1.2 MODE=OFF' in summary
+  assert ' NAV ACT ' in summary and ' CLK HOME ' in summary and ' STR NEWS ' in summary
+  assert 'child-activity' not in summary and 'visibleItems' not in summary
   assert all(secret.encode() not in z.read(n) for n in z.namelist())
  assert secret not in json.dumps(data) and secret not in panel.locator('pre').inner_text()
  assert 'EDSBY_DIAGNOSTICS_BEGIN' in panel.locator('pre').inner_text() and 'EDSBY_DIAGNOSTICS_END' in panel.locator('pre').inner_text()
@@ -77,6 +80,19 @@ with sync_playwright() as p:
  assert panel.get_by_role('button',name='Off').get_attribute('aria-pressed')=='true' and export()['events']==[]
  click('Aggressive');page.locator('body').evaluate('e=>{let i=document.createElement("input");i.type="password";i.value="PRIVATE_SENTINEL_92741";e.append(i)}')
  assert panel.count()==0
- assert set(req)=={base,base+'?login'},req
+ # Session opt-in simulation uses invented fixture only, never a provider URL.
+ page.goto(base+'?pilot');page.add_script_tag(content=src)
+ assert panel.get_by_role('button',name='Aggressive').is_disabled()
+ assert export()['events']==[]
+ page.locator('#native').click();assert export()['events']==[]
+ click('Enable session')
+ assert panel.get_by_role('button',name='Aggressive').get_attribute('aria-pressed')=='true'
+ assert len(export()['events'])>=2
+ page.reload();page.add_script_tag(content=src)
+ assert export()['events']==[] and panel.get_by_role('button',name='Aggressive').is_disabled()
+ click('Enable session')
+ page.locator('main').evaluate('e=>e.setAttribute("data-page","unrecognized")')
+ assert panel.count()==0
+ assert set(req)=={base,base+'?login',base+'?pilot'},req
  b.close()
-print('R1-R18 synthetic logging/export tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('Synthetic adapter-boundary, opt-in, abbreviated summary and retained regression tests PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
