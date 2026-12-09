@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "scriptVersion",
+    "events",
+    "droppedEvents",
+    "mode",
+    "snapshotId"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "scriptVersion": {
+      "const": "0.1.4.1"
+    },
+    "droppedEvents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "elapsedMs",
+          "type",
+          "page",
+          "metrics"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "type": {
+            "enum": [
+              "mode",
+              "transition",
+              "timing",
+              "error"
+            ]
+          },
+          "page": {
+            "enum": [
+              "home",
+              "child-activity",
+              "place"
+            ]
+          },
+          "metrics": {
+            "type": "object"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "transition"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "enum": [
+                        "home",
+                        "child-activity",
+                        "place"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "from"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "error"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "const": "timing-failure"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "mode"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "aggressive",
+                        "normal",
+                        "off"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "timing"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "sample",
+                        "visible",
+                        "hidden"
+                      ]
+                    },
+                    "categoryAgeMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "categoryAgeMs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "mode": {
+      "enum": [
+        "aggressive",
+        "normal",
+        "off"
+      ]
+    },
+    "snapshotId": {
+      "type": "string",
+      "pattern": "^snapshot-[0-9]+$"
+    }
+  }
+}
