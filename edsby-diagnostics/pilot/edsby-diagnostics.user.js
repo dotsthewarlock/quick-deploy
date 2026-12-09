@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Edsby Diagnostic Companion (Private pilot)
 // @namespace    labs.private.edsby-diagnostics
-// @version      0.1.4.1
-// @description  Candidate: local personal-use route timing; explicit session opt-in. Not an accepted release.
+// @version      0.1.4.2
+// @description  Personal-use route timing and bounded readiness diagnostics; explicit session opt-in.
 // @match        https://publicboard.edsby.com/*
 // @noframes
 // @grant        none
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION='0.1.4.1', LIMIT=5000, BYTES=2097152;
+const VERSION='0.1.4.2', LIMIT=5000, BYTES=2097152;
 if(window.top!==window.self||location.origin!=='https://publicboard.edsby.com')return;
 const pages=['home','child-activity','place'],modes=['aggressive','normal','off'];
 const routeCategory=path=>{
@@ -29,9 +29,11 @@ const navPresent=family=>{
  try{const u=new URL(a.getAttribute('href'),location.origin);return u.origin===location.origin&&new RegExp('^/p/'+family+'/[0-9]+/?$').test(u.pathname)}catch{return false}
 };
 const page=()=>routeCategory(location.pathname);
+const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:({home:'HOME','child-activity':'CHILD',place:'PLACE',auth:'AUTH',unknown:'UNK'})[page()],login:loginPresent()?'YES':'NO',profile:navPresent('Profile')?'OK':'NO',messages:navPresent('Messages')?'OK':'NO',parent:page()==='home'?'NA':navPresent('BaseParent')?'OK':'NO'});
+// Preserve the accepted predicates; expose only fixed categorical results.
 const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!navPresent('Profile')||!navPresent('Messages')||(page()!=='home'&&!navPresent('BaseParent'));
 if(document.querySelector('[data-labs-diagnostics]'))return;
-const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":2},"scriptVersion":{"const":"0.1.4.1"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error"]},"page":{"enum":["home","child-activity","place"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
+const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":2},"scriptVersion":{"const":"0.1.4.2"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error"]},"page":{"enum":["home","child-activity","place"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
 const int=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number.isFinite(v)?v:0)));
 
 const host=document.createElement('aside');host.setAttribute('data-labs-diagnostics','1');
@@ -39,26 +41,44 @@ const css=document.createElement('style');css.textContent='[data-labs-diagnostic
 host.append(css);
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
 const bootAt=performance.now();
-const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:1,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:reason==='AUTH_WAIT'?'WAIT':reason==='UNKNOWN'?'UNKNOWN':'CONTEXT_ONLY',reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
-const readyText=r=>'BOOT '+r.boot+' | SCOPE '+r.scope+' | LIVE '+r.permission+' | AUTH '+r.auth+' | REC '+r.recording+' | '+r.reason+' | N='+r.eventCount+' | LAST='+ (r.lastEventAgeMs===null?'NONE':r.lastEventAgeMs+'ms')+' | HB='+r.heartbeatMs+'ms';
+let startupChecks=0;
+const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:2,guards:guards(),startupChecks,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:reason==='AUTH_WAIT'?'WAIT':reason==='UNKNOWN'?'UNKNOWN':'CONTEXT_ONLY',reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
+const readyText=r=>'BOOT '+r.boot+' | SCOPE '+r.scope+' | LIVE '+r.permission+' | AUTH '+r.auth+' | REC '+r.recording+' | '+r.reason+' | N='+r.eventCount+' | LAST='+ (r.lastEventAgeMs===null?'NONE':r.lastEventAgeMs+'ms')+' | HB='+r.heartbeatMs+'ms'+' | '+Object.entries(r.guards).map(([k,v])=>k.toUpperCase()+'='+v).join(' ')+' | CHECKS='+r.startupChecks;
 const save=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 const readinessActions=(parent,get,feedback)=>{
  const action=(label,fn)=>{const b=el('button',label,parent);b.type='button';b.addEventListener('click',e=>{if(e.isTrusted)fn(e)})};
  action('Copy readiness',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(get()));feedback.textContent='Readiness copied'}catch{feedback.textContent='Use readiness JSON instead'}});
- action('Readiness JSON',()=>save(new Blob([JSON.stringify(get())],{type:'application/json'}),'edsby-readiness-v1.json'));
+ action('Readiness JSON',()=>save(new Blob([JSON.stringify(get())],{type:'application/json'}),'edsby-readiness-v2.json'));
 };
 const unsafeReason=()=>page()==='auth'||loginPresent()?'AUTH_WAIT':'UNKNOWN';
-const staticReadiness=reason=>{
+// A failed startup may recover; a previously active session never resumes automatically.
+let startupTimer=0,departed=false;
+const stopStartup=()=>{clearTimeout(startupTimer);startupTimer=0};
+window.addEventListener('pagehide',()=>{departed=true;stopStartup();host.remove()},{once:true});
+let readinessView=null;
+const staticReadiness=(reason,manual=false)=>{
+ if(manual&&readinessView&&host.contains(readinessView.pre)){readinessView.reason=reason;readinessView.pre.textContent='EDSBY_READINESS_BEGIN\n'+readyText(readinessView.get())+'\nEDSBY_READINESS_END';return}
  host.replaceChildren(css);
  el('h2','Edsby Diagnostics v'+VERSION,host);
  el('p','Personal-use pilot | context signals only',host);
- const fixed=readiness(reason);fixed.heartbeatMs=0;
- const pre=el('pre','EDSBY_READINESS_BEGIN\n'+readyText(fixed)+'\nEDSBY_READINESS_END',host);pre.setAttribute('aria-label','Diagnostic readiness');
+ const view={reason,pre:null,get:null};
+ const get=()=>readiness(view.reason);view.get=get;
+ const pre=el('pre','EDSBY_READINESS_BEGIN\n'+readyText(get())+'\nEDSBY_READINESS_END',host);pre.setAttribute('aria-label','Diagnostic readiness');
  const actions=el('div','',host),feedback=el('p','',host);feedback.setAttribute('role','status');
- readinessActions(actions,()=>fixed,feedback);
- document.body.append(host);
+ view.pre=pre;readinessView=view;readinessActions(actions,get,feedback);
+ if(manual){const retry=el('button','Recheck readiness',actions);retry.type='button';retry.addEventListener('click',e=>{if(e.isTrusted&&!departed){stopStartup();checkStartup(false)}})}
+ document.body?.append(host);
 };
-if(auth()){staticReadiness(unsafeReason());return}
+const checkStartup=(automatic=true)=>{
+ if(departed)return;
+ startupChecks=int(startupChecks+1);
+ if(!auth()){stopStartup();readinessView=null;host.replaceChildren(css);startSession();return}
+ const reason=unsafeReason();
+ staticReadiness(reason,true);
+ // Only recognized, non-login startup contexts receive bounded automatic checks.
+ if(automatic&&reason!=='AUTH_WAIT'&&pages.includes(page())&&startupChecks<21)startupTimer=setTimeout(()=>checkStartup(true),500);
+};
+const startSession=()=>{
 let consented=false,mode='off';
 let events=[],dropped=0,seq=0,rev=0,size=2,origin=performance.now(),lastPage=page(),pageAt=origin,paintTimer=0,locked=false;
 let heartbeat=0,lastPoll=0;
@@ -103,7 +123,7 @@ while(events.length&&(events.length>=LIMIT||size+cost>BYTES-4096)){size-=JSON.st
 events.push(e);size+=cost;rev++;queuePaint();
 };
 const structure=(force=false)=>{if(!active())return;try{const p=page(),changed=p!==lastPage;if(changed){add('transition',{from:lastPage});lastPage=p;pageAt=performance.now()}if(force||changed)add('timing',{kind:'sample',categoryAgeMs:performance.now()-pageAt})}catch{add('error')}};
-const lock=(exiting=false)=>{if(locked)return;locked=true;consented=false;listeners.abort();clearInterval(heartbeat);clearTimeout(paintTimer);events=[];dropped=0;seq=0;rev=0;size=2;host.remove();if(!exiting)staticReadiness(unsafeReason())};
+const lock=(exiting=false)=>{if(locked)return;locked=true;consented=false;listeners.abort();clearInterval(heartbeat);clearTimeout(paintTimer);events=[];dropped=0;seq=0;rev=0;size=2;host.remove();if(!exiting)staticReadiness(unsafeReason(),false)};
 const setMode=m=>{if(locked||auth()){lock();return}if(!consented||!modes.includes(m)||m===mode)return;if(active())structure();mode=m;rev++;if(active()){lastPage=page();pageAt=performance.now();add('mode');structure(true)}paint()};
 const buttons={};for(const m of modes)buttons[m]=button(m[0].toUpperCase()+m.slice(1),()=>setMode(m),group);
 const optIn=button('Enable session',()=>{if(locked||auth()){lock();return}if(consented)return;consented=true;origin=performance.now();optIn.hidden=true;setMode('aggressive')},group);optIn.hidden=consented;
@@ -126,4 +146,6 @@ document.addEventListener('visibilitychange',()=>{if(auth()){lock();return}if(!a
 window.addEventListener('popstate',()=>{if(auth()){lock();return}structure()},{signal:listeners.signal});
 window.addEventListener('pagehide',()=>lock(true),{once:true});
 document.body.append(host);paint();heartbeat=setInterval(()=>{if(locked)return;if(auth()){lock();return}const now=performance.now();if(now-lastPoll>=(mode==='aggressive'?200:900)){lastPoll=now;structure()}paintReadiness()},250);
+};
+checkStartup();
 })();

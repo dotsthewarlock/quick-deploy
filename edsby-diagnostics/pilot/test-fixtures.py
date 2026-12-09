@@ -44,10 +44,40 @@ with sync_playwright() as p:
   assert panel.get_by_role('button',name='Export JSON',exact=True).count()==0
   r=ready()
   assert r['reason']==reason and r['recording']=='OFF' and r['eventCount']==0,r
+  assert set(r['guards'])=={'body','route','login','profile','messages','parent'}
+  assert all(x not in json.dumps(r) for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
  open_fixture(login);blocked('AUTH_WAIT')
  open_fixture(unknown);blocked('UNKNOWN')
  for edit in ["document.querySelector('#profile').remove()","document.querySelector('#messages').remove()","document.querySelector('#parent').remove()","document.querySelector('#profile').href='https://example.invalid/p/Profile/900005'","document.querySelector('#profile').href='/p/Profile/invalid'","document.body.append(Object.assign(document.createElement('input'),{type:'password'}))"]:
   open_fixture(child,edit);blocked('AUTH_WAIT' if 'password' in edit else 'UNKNOWN')
+ # Startup delayed links, bounded exhaustion, manual recovery and no automatic consent.
+ open_fixture(child,"document.querySelector('#profile').remove()")
+ r=ready()
+ assert r['schemaVersion']==2 and r['guards']=={'body':'OK','route':'CHILD','login':'NO','profile':'NO','messages':'OK','parent':'OK'},r
+ assert r['recording']=='OFF' and r['eventCount']==0
+ assert panel.get_by_role('button',name='Enable session').count()==0
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ panel.get_by_role('button',name='Enable session').wait_for(timeout=3000)
+ assert ready()['reason']=='OPT_IN' and export()['events']==[]
+ click('Enable session')
+ assert ready()['recording']=='ON'
+ page.locator('#profile').evaluate('e=>e.remove()')
+ page.wait_for_timeout(350);blocked('UNKNOWN')
+ assert panel.get_by_role('button',name='Recheck readiness').count()==0
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ page.wait_for_timeout(600)
+ assert panel.get_by_role('button',name='Enable session').count()==0
+ open_fixture(child,"document.querySelector('#messages').remove()")
+ page.wait_for_timeout(10500)
+ r=ready()
+ assert r['startupChecks']==21 and r['guards']['messages']=='NO' and r['eventCount']==0,r
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=messages href=/p/Messages/900006>Messages</a>')")
+ page.wait_for_timeout(600)
+ assert panel.get_by_role('button',name='Enable session').count()==0
+ panel.get_by_role('button',name='Recheck readiness').evaluate('e=>e.click()')
+ assert panel.get_by_role('button',name='Enable session').count()==0
+ click('Recheck readiness')
+ assert ready()['reason']=='OPT_IN' and export()['events']==[]
  open_fixture(home)
  assert ready()['reason']=='OPT_IN'
  assert export()['events']==[]
@@ -105,4 +135,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown} for u,t in requests),requests
  b.close()
-print('v0.1.4.1 affected context, opt-in, timing, export, shutdown and isolation checks PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.1.4.2 bounded startup, manual recheck, guard codes and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
