@@ -8,7 +8,10 @@ home=origin+'/p/BaseParent/900001'
 child=origin+'/p/BaseParentChild/900002'
 place=origin+'/p/Place/900003'
 login=origin+'/p/BasePublic/'
-unknown=origin+'/p/Course/900004'
+unknown=origin+'/p/Unsupported/900004'
+course=origin+'/p/Course/900007'
+safe=origin+'/p/CourseSafe/900008'
+messages=origin+'/p/Messages/900006'
 secret='SYNTHETIC_PRIVATE_SENTINEL'
 fixture=f'''<!doctype html><html lang=en><meta charset=utf-8><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main><article>{secret}</article><input type=hidden value="{secret}"><button id="native">Native</button></main></html>'''
 with sync_playwright() as p:
@@ -19,7 +22,7 @@ with sync_playwright() as p:
  requests=[]
  def route(r):
   requests.append((r.request.url,r.request.resource_type))
-  if r.request.resource_type=='document' and r.request.url in {home,child,place,login,unknown}:
+  if r.request.resource_type=='document' and r.request.url in {home,child,place,login,unknown,course,safe,messages}:
    body=fixture if r.request.url!=login else fixture.replace('<main','<input type=password><main',1)
    r.fulfill(status=200,content_type='text/html',body=body)
   else:r.abort()
@@ -64,7 +67,7 @@ with sync_playwright() as p:
  page.wait_for_timeout(600)
  assert ready()['recording']=='ON' and export()['events'][:len(before)]==before
  # Unknown in-page route retains short buffer; no recording or export until recovery.
- page.evaluate('history.pushState(null,"","/p/Course/900004")')
+ page.evaluate('history.pushState(null,"","/p/Unsupported/900004")')
  page.wait_for_timeout(350);blocked('SUSPENDED')
  n=ready()['eventCount'];page.wait_for_timeout(600);assert ready()['eventCount']==n
  page.evaluate('history.pushState(null,"","/p/BaseParent/900001")')
@@ -102,7 +105,45 @@ with sync_playwright() as p:
  page.wait_for_timeout(10800);blocked('SUSPENDED');assert ready()['eventCount']==0
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  page.wait_for_timeout(1300);assert ready()['recording']=='ON'
+ # Additional route categories retain all existing corroborating guards.
+ for url,kind in [(course,'course'),(safe,'course-safe'),(messages,'messages')]:
+  open_fixture(url)
+  assert ready()['recording']=='ON' and export()['events'][-1]['page']==kind
+  page.evaluate("document.querySelector('#parent').remove()")
+  page.wait_for_timeout(350);blocked('SUSPENDED')
+ # Compact view, real user click, structural-only growth and heartbeat.
+ open_fixture(child,"document.querySelector('main').insertAdjacentHTML('beforeend','<button id=older aria-label=\"Show Older Posts\">Older</button><a href=/synthetic.pdf>Document</a>')")
+ page.locator('#older').evaluate("e=>e.addEventListener('click',()=>setTimeout(()=>{for(let i=0;i<3;i++)document.querySelector('main').append(document.createElement('img'))},100))")
+ page.locator('#older').evaluate('e=>e.click()')
+ page.wait_for_timeout(200)
+ assert not any(e['type']=='action' for e in export()['events'])
+ page.locator('#older').click()
+ page.wait_for_timeout(2200)
+ d=export()
+ assert any(e['type']=='action' and e['metrics']['code']=='older-posts' for e in d['events']),d
+ g=[e['metrics'] for e in d['events'] if e['type']=='growth']
+ assert g and g[-1]['imageAfter']-g[-1]['imageBefore']==3 and g[-1]['result']=='settled',g
+ click('Diagnostics')
+ compact=panel.get_by_label('Compact diagnostic summary')
+ assert compact.is_visible() and 'EDSBY_COMPACT_BEGIN' in compact.inner_text()
+ page.wait_for_timeout(5500)
+ assert 'IMG=6' in compact.inner_text() and 'DOC=1' in compact.inner_text(),compact.inner_text()
+ click('Diagnostics')
+ d=export()
+ assert d['schemaVersion']==3 and any(e['type']=='heartbeat' for e in d['events'])
+ for e in d['events']:
+  expected=next(x['then']['properties']['metrics']['required'] for x in schema['properties']['events']['items']['allOf'] if x['if']['properties']['type']['const']==e['type'])
+  assert set(e['metrics'])==set(expected),e
+ # Observe no growth or heartbeat during Off or unsupported contexts.
+ click('Off');d=export();page.locator('#older').click();page.wait_for_timeout(5500);assert export()==d
+ click('Aggressive')
+ page.evaluate("document.querySelector('#profile').remove()")
+ page.wait_for_timeout(400);blocked('SUSPENDED')
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ page.wait_for_timeout(600)
+ assert any(e['type']=='recovery' and e['metrics']['guardMask']&8 for e in export()['events'])
+ assert all(x not in json.dumps(export()) for x in [secret,'900001','900002','900005','900006','/p/','synthetic.pdf','publicboard.edsby.com'])
  assert not errors,errors
- assert all(t=='document' and u in {home,child,place,login,unknown} for u,t in requests),requests
+ assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages} for u,t in requests),requests
  b.close()
-print('v0.1.4.3 continuity, mode-only persistence, mobile controls and shutdown PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.1.4.4 instrumentation, expanded route guards, compact summary and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())

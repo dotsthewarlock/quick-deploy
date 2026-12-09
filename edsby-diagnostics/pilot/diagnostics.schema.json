@@ -12,10 +12,10 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "scriptVersion": {
-      "const": "0.1.4.3"
+      "const": "0.1.4.4"
     },
     "droppedEvents": {
       "type": "integer",
@@ -48,14 +48,21 @@
               "mode",
               "transition",
               "timing",
-              "error"
+              "error",
+              "heartbeat",
+              "action",
+              "growth",
+              "recovery"
             ]
           },
           "page": {
             "enum": [
               "home",
               "child-activity",
-              "place"
+              "place",
+              "course-safe",
+              "course",
+              "messages"
             ]
           },
           "metrics": {
@@ -80,7 +87,10 @@
                       "enum": [
                         "home",
                         "child-activity",
-                        "place"
+                        "place",
+                        "course-safe",
+                        "course",
+                        "messages"
                       ]
                     }
                   },
@@ -175,6 +185,189 @@
                   "required": [
                     "kind",
                     "categoryAgeMs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "heartbeat"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "intervalMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "driftMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "elements": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "imageElements": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "documentCandidates": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "olderControl": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "intervalMs",
+                    "driftMs",
+                    "elements",
+                    "imageElements",
+                    "documentCandidates",
+                    "olderControl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "action"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "older-posts",
+                        "native-navigation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "growth"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "elapsedMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "before": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "imageBefore": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "imageAfter": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "result": {
+                      "enum": [
+                        "settled",
+                        "unchanged",
+                        "timeout"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "elapsedMs",
+                    "before",
+                    "after",
+                    "imageBefore",
+                    "imageAfter",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "recovery"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "metrics": {
+                  "type": "object",
+                  "properties": {
+                    "durationMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "guardMask": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 63
+                    },
+                    "bufferCleared": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "durationMs",
+                    "guardMask",
+                    "bufferCleared"
                   ],
                   "additionalProperties": false
                 }
