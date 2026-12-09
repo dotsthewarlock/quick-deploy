@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Balance Companion R0
 // @namespace    local.balance-companion
-// @version      0.6.1
+// @version      0.6.2
 // @description  Local, manual lookup assistant for GetMyBalance
 // @match        https://www.getmybalance.com/*
 // @match        https://getmybalance.com/*
@@ -79,16 +79,27 @@
   }
   function convert(data, map) {
     if (map.number<0 || map.code<0 || new Set([map.number,map.code,...(map.expected>=0?[map.expected]:[])]).size !== (map.expected>=0?3:2)) fail('Select distinct card number and security code columns.');
-    const seen = new Set();
     return data.rows.map((r,i)=>{
       const n=r[map.number], c=r[map.code];
       if (typeof n!=='string' || typeof c!=='string') fail(`Row ${i+1}: credentials must be text, not numbers. Preserve leading zeros.`);
       const number=n.trim().replace(/[ -]/g,''), code=c.trim();
       if (!/^\d{16}$/.test(number) || !/^\d{6}$/.test(code)) fail(`Row ${i+1}: expected 16-digit card number and 6-digit security code.`);
-      if (seen.has(number)) fail(`Row ${i+1}: duplicate card number.`); seen.add(number);
       let expected; try { expected=map.expected>=0?money(r[map.expected]):null; } catch { fail(`Row ${i+1}: invalid expected amount.`); }
       return {number,code,expected,actual:null,recordedAt:null,source:null};
     });
+  }
+  function planImport(incoming, existing, append, ignore) {
+    const seen=new Map(), prior=new Map(existing.map(c=>[c.number,c])), added=[];let duplicates=0;
+    for(const c of incoming){
+      const p=seen.get(c.number)||(append?prior.get(c.number):null);
+      if(p){if(p.code!==c.code||(p.expected!==null&&c.expected!==null&&p.expected!==c.expected))throw Error('Conflicting credentials or expected value for card ending '+c.number.slice(-4)+'. Review source.');
+        if(!ignore)throw Error('Duplicate card ending '+c.number.slice(-4)+'. Enable Ignore duplicate cards or correct source.');
+        duplicates++;continue;}
+      seen.set(c.number,c);added.push(c);
+    }
+    const next=append?existing.concat(added):added;
+    if(next.length>500)throw Error('Combined session exceeds 500 cards.');
+    return {next,added,duplicates};
   }
   const host=document.createElement('div'); host.id=ID;
   host.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483647;width:min(380px,calc(100vw - 24px));';
@@ -101,9 +112,9 @@
   button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:24px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:550;overflow-wrap:anywhere} button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)} button.text{background:transparent;border-color:transparent;color:var(--primary)} button.danger{color:var(--error);background:transparent} button.icon{min-width:44px;padding:6px;font-size:20px;line-height:1} button:disabled{opacity:.5;cursor:default} button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--line)} :focus-visible{outline:3px solid var(--primary);outline-offset:2px} .stack{display:grid;gap:8px} .status{overflow-wrap:anywhere;color:var(--muted);font-size:13px} .error{color:var(--error);font-weight:600} label{display:block} details{border-top:1px solid var(--line);padding-top:3px} details>summary{cursor:pointer;color:var(--ink);font-weight:600;padding:10px 0;min-height:44px} details[open]>summary{margin-bottom:6px} details> *+*{margin-top:7px} .cards{max-height:clamp(100px,28dvh,210px);overflow:auto;display:grid;gap:4px;padding:3px} .card{display:flex;text-align:left;justify-content:space-between;width:100%;align-items:center;border-radius:14px;gap:8px;padding:9px 11px;border-color:transparent;background:var(--card);min-height:52px} .card[aria-pressed=true]{border:1px solid var(--primary);background:var(--tonal);color:var(--on-tonal)} .card .label{display:grid;gap:1px;min-width:0} .card .amount{font-variant-numeric:tabular-nums;white-space:nowrap} .done{color:var(--good)} .total{font-variant-numeric:tabular-nums;background:var(--tonal);color:var(--on-tonal);padding:13px;border-radius:16px;display:grid;gap:5px} .total small{color:var(--on-tonal)} .big{font-size:26px;font-weight:650;line-height:1.2;overflow-wrap:anywhere} progress{width:100%;height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--track);accent-color:var(--primary)} progress::-webkit-progress-bar{background:var(--track)} progress::-webkit-progress-value{background:var(--primary)} .split{flex-wrap:wrap} .split>*{flex:1 1 115px} .foot{display:block;padding-top:5px} .compact header{border-bottom:0} .compact h2{font-size:14px} .actions{display:flex;gap:2px;flex-shrink:0} @media(max-width:350px){header,#body{padding:9px} .actions{gap:0} button.icon{min-width:40px}}
   button,button.icon,details>summary{min-height:48px} button.icon{min-width:48px} .total{padding:8px 12px;border-radius:12px;gap:4px}.big{font-size:20px} progress{height:4px} .tabs button{flex:1;border:0;border-radius:0;background:transparent}.tabs button[aria-selected=true]{border-bottom:3px solid var(--primary);color:var(--primary)} #status{padding:8px 14px;flex-shrink:0} .lookupCompact #cardList,.lookupCompact #summary,.lookupCompact #tabs,.lookupCompact #settings,.lookupCompact #footer{display:none} .lookupCompact #body{max-height:35dvh} @media(max-width:600px){section{max-height:65dvh}}
   .importBar{flex-shrink:0;padding:4px 12px;border-bottom:1px solid var(--line)} .importBar button{width:100%} #importSurface{padding:8px;border:1px solid var(--line);border-radius:12px} .compact .importBar{display:none}
-  </style><section id="panel" aria-label="MallGC"><header><div><h2>MallGC</h2><small id="subtitle">v0.6.1 · Local lookup</small></div><div class="actions"><button id="settingsOpen" class="icon text" aria-label="Settings" title="Settings">⚙</button><button id="move" class="icon text" aria-label="Move panel to other side" title="Move panel">↔</button><button id="minimize" class="icon text" aria-label="Minimize panel" aria-expanded="true" aria-controls="body" title="Minimize">−</button></div></header><div id="status" class="status" role="status" aria-live="polite">No data loaded.</div><div class="importBar"><button id="importOpen" class="primary" aria-controls="importSurface" aria-expanded="false">Import cards</button></div><div id="body"><div id="importSurface" class="stack" role="region" aria-label="Import cards"><div class="row"><strong>Import cards</strong><button id="importCancel" class="text">Cancel</button></div>
+  </style><section id="panel" aria-label="MallGC"><header><div><h2>MallGC</h2><small id="subtitle">v0.6.2 · Local lookup</small></div><div class="actions"><button id="settingsOpen" class="icon text" aria-label="Settings" title="Settings">⚙</button><button id="move" class="icon text" aria-label="Move panel to other side" title="Move panel">↔</button><button id="minimize" class="icon text" aria-label="Minimize panel" aria-expanded="true" aria-controls="body" title="Minimize">−</button></div></header><div id="status" class="status" role="status" aria-live="polite">No data loaded.</div><div class="importBar"><button id="importOpen" class="primary" aria-controls="importSurface" aria-expanded="false">Import cards</button></div><div id="body"><div id="importSurface" class="stack" role="region" aria-label="Import cards"><div class="row"><strong>Import cards</strong><button id="importCancel" class="text">Cancel</button></div>
   <div id="importArea" class="stack"><small>16-digit card number, 6-digit PIN; expected balance optional. JSON strings preserve leading zeros.</small><label>Choose JSON, CSV or TSV<input id="file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values,text/plain"></label><label>Or paste data<textarea id="paste" placeholder="Paste JSON or header-based CSV / TSV" autocomplete="off" spellcheck="false"></textarea></label><button id="import" class="primary">Import pasted data</button></div>
-  <div id="mapping" class="stack" hidden><small>Map the source columns.</small><label>Card number<select id="number"></select></label><label>Security code<select id="code"></select></label><label>Expected balance (optional)<select id="expected"></select></label><small id="preview"></small><button id="apply" class="primary">Apply mapping</button></div>
+  <div id="mapping" class="stack" hidden><small>Map the source columns.</small><label>Card number<select id="number"></select></label><label>Security code<select id="code"></select></label><label>Expected balance (optional)<select id="expected"></select></label><label>Import mode<select id="importMode"><option value="append">Append to existing cards</option><option value="replace">Replace session</option></select></label><label><input id="ignoreDuplicates" type="checkbox" checked> Ignore duplicate cards</label><small id="preview" role="status" aria-live="polite"></small><button id="apply" class="primary">Apply mapping</button></div>
   </div><div id="work" class="stack" hidden><div id="summary" class="total"></div><div id="tabs" class="row tabs" role="tablist" aria-label="Workspace"><button id="queueTab" role="tab" aria-selected="true" aria-controls="queueActions">Queue</button><button id="resultsTab" role="tab" aria-selected="false" aria-controls="cardList">Results</button></div><div id="queueActions" class="stack"><button id="fill" class="primary" disabled>Fill selected card</button><small id="nextHint">Review and submit using the website’s lookup button.</small><button id="skip" class="text">Skip card</button><button id="compactLookup" class="text">Compact lookup</button><button id="recheck" class="text" hidden>Prepare selected card again</button><details id="manual"><summary>Manual balance entry</summary><label>Actual balance<input id="actual" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label><button id="record" disabled>Record balance</button></details></div><details id="cardList" open><summary>Cards</summary><label>Filter<select id="filter"><option value="all">All</option><option value="pending">Pending</option><option value="done">Recorded</option><option value="exception">Discrepancies</option></select></label><div id="cards" class="cards" role="group" aria-label="Select card"></div></details><button id="export" class="text">Export results</button></div>
   <details id="settings"><summary>Settings &amp; data</summary><label><input id="autoPrepare" type="checkbox" disabled> Automatically prepare next card</label><small id="autoHint">Requires reload restoration. CAPTCHA and submission remain manual.</small>  <div id="retention" class="stack" hidden><label><input id="retain" type="checkbox"> Restore after reload</label><label>Retention<select id="expiryMode"><option value="never">Until cleared (default)</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option><option value="custom">Custom duration</option></select></label><label id="customExpiry" hidden>Custom duration (minutes)<input id="expiryMinutes" type="text" inputmode="numeric" autocomplete="off" placeholder="1–525600"></label><button id="applyExpiry" hidden>Apply retention change</button><small id="retentionNote">Opt-in: stores full card credentials in Tampermonkey, unencrypted. Use one tab; do not enable on shared devices. Clear, Close or disabling restoration deletes stored data. Optional expiry is checked while open and on reload.</small></div><div class="row split"><button id="clear" class="danger">Clear all data</button><button id="close" class="danger">Close &amp; clear</button></div>
   <details id="diagnostics" class="stack"><summary>Diagnostics</summary><label><input id="diagOn" type="checkbox"> Enable local diagnostic log</label><small>Only event codes and structural counts. No credentials, balances, HTML or URLs. Up to 100 entries.</small><div class="row split"><button id="diagCopy">Copy diagnostics</button><button id="diagExport">Export JSON</button></div><button id="diagClear">Clear log / disable</button><textarea id="diagText" readonly hidden aria-label="Diagnostic report"></textarea></details></details>
@@ -216,7 +227,7 @@
     $('paste').value=''; $('file').value=''; $('actual').value='';
     $('mapping').hidden=true; for(const key of Object.keys(fields)) $(key).replaceChildren();
     importUI(true); $('work').hidden=true; $('manual').open=false; $('cards').replaceChildren(); $('summary').textContent='';
-    $('subtitle').textContent='v0.6.1 · Local lookup';status('No data loaded.');if(deletionFailed)fail('Memory cleared, but stored data could not be deleted. Retry Clear or delete it from Tampermonkey storage.');
+    $('subtitle').textContent='v0.6.2 · Local lookup';status('No data loaded.');if(deletionFailed)fail('Memory cleared, but stored data could not be deleted. Retry Clear or delete it from Tampermonkey storage.');
   }
   function display() {
     const list=$('cards'), active=root.activeElement, focusIndex=active?.dataset?.index, scroll=list.scrollTop;
@@ -235,10 +246,22 @@
       b.onclick=guarded(()=>{if(expire())return;cancelPreparation();selected=i;$('actual').value=c.actual===null?'':String(c.actual);display();save();});list.append(b);});
     list.scrollTop=scroll;if(focusIndex!==undefined)list.querySelector(`[data-index="${focusIndex}"]`)?.focus({preventScroll:true});
     actionUI(); $('record').disabled=selected<0;
-    $('subtitle').textContent=cards.length?`${count} of ${cards.length} recorded · v0.6.1`:'v0.6.1 · Local lookup';
+    $('subtitle').textContent=cards.length?`${count} of ${cards.length} recorded · v0.6.2`:'v0.6.2 · Local lookup';
   }
+  function importPlan(map){return planImport(convert(pending,map),cards,$('importMode').value==='append',$('ignoreDuplicates').checked);}
+  function previewImport(){if(!pending)return;try{const p=importPlan(Object.fromEntries(Object.keys(fields).map(k=>[k,Number($(k).value)])));$('preview').textContent=`${pending.rows.length} rows · ${p.duplicates} duplicates excluded · ${p.added.length} imported · ${p.next.length} total`; $('apply').disabled=false;}catch(e){$('preview').textContent=e.message;$('apply').disabled=true;}}
   function apply(map) {
-    const next=convert(pending,map); if(cards.length&&!window.confirm('Replace current cards and results? Export first if needed.'))return; generation++;skipped.clear();tab='queue';cancelPreparation();autoPrepare=false;if(sessionId){const stored=GM_getValue(KEY,null);if(!stored||stored.id!==sessionId||stored.expiresAt!==expiresAt)fail('Stored session changed in another tab. Reload before replacing.');removeStored();} clearOwned(); lookup=null; cards=next; pending=null; selected=0;
+    if(expire())return;
+    const p=importPlan(map);
+    if(!p.added.length){status('All records are duplicates. No changes.');return;}
+    if($('importMode').value==='append'&&cards.length){
+      if(sessionId){const stored=GM_getValue(KEY,null);if(!stored||stored.id!==sessionId||stored.expiresAt!==expiresAt)fail('Stored session changed. Reload before importing.');}
+      const before=cards, priorSelected=selected;
+      cancelPreparation();cards=p.next;if(selected<0||cards[selected].actual!==null)selected=cards.findIndex(c=>c.actual===null);
+      if(sessionId&&!save()){cards=before;selected=priorSelected;display();fail('Append could not be saved. Existing cards preserved.');}
+      generation++;clearOwned();pending=null;$('mapping').hidden=true;for(const key of Object.keys(fields))$(key).replaceChildren();$('paste').value='';$('file').value='';$('actual').value=selected<0||cards[selected].actual===null?'':String(cards[selected].actual);importUI(false);display();status(`Added ${p.added.length} cards; ${p.duplicates} duplicates excluded.`);return;
+    }
+    const next=p.next; if(cards.length&&!window.confirm('Replace current cards and results? Export first if needed.'))return; generation++;skipped.clear();tab='queue';cancelPreparation();autoPrepare=false;if(sessionId){const stored=GM_getValue(KEY,null);if(!stored||stored.id!==sessionId||stored.expiresAt!==expiresAt)fail('Stored session changed in another tab. Reload before replacing.');removeStored();} clearOwned(); lookup=null; cards=next; pending=null; selected=0;
     $('mapping').hidden=true; for(const key of Object.keys(fields)) $(key).replaceChildren();
     $('paste').value=''; $('file').value=''; $('actual').value=''; importUI(false); display(); diag('IMPORT');status(canStore?'Imported. First card selected; enable Restore after reload in Settings for automatic capture.':'Imported. First card selected.');$('body').scrollTop=0;
   }
@@ -251,7 +274,7 @@
       map[key]=matches.length===1?matches[0]:-1; el.value=String(map[key]);
       if (matches.length>1 || (key!=='expected'&&matches.length!==1)) review=true;
     }
-    $('preview').textContent=`${pending.rows.length} rows · review mapping before importing`; status(review?'Review the field mapping before importing.':'Mapping detected. Confirm import.');
+    previewImport(); status(review?'Review the field mapping before importing.':'Mapping detected. Confirm import.');
   }
   function visible(el) {
     if (!el.isConnected || el.disabled || el.readOnly || el.type==='hidden' || el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
@@ -269,6 +292,7 @@
   }
   $('import').onclick=guarded(()=>{generation++;ingest($('paste').value);});
   $('file').onchange=async()=>{const f=$('file').files?.[0];const g=++generation;if(!f)return;try{if(f.size>2000000)fail('File exceeds 2 MB.');const text=await f.text();if(g===generation)ingest(text);}catch(e){if(g===generation)status(e instanceof Error?e.message:'File could not be read.',true);}finally{if(g===generation)$('file').value='';}};
+  for(const key of [...Object.keys(fields),'importMode','ignoreDuplicates'])$(key).addEventListener('change',previewImport);
   $('apply').onclick=guarded(()=>{if(!pending)fail('Import data first.');apply(Object.fromEntries(Object.keys(fields).map(k=>[k,Number($(k).value)])));});
   // Only the observed native modal trigger is eligible. No arbitrary links or submit controls.
   function navigationControls(){return [...document.querySelectorAll('a[data-bs-toggle="modal"][data-bs-target="#cardLookupModal"]')].filter(e=>shown(e)&&e.textContent.trim().replace(/\s+/g,' ')==='Check My Balance'&&(!e.getAttribute('href')||e.getAttribute('href')==='#'||e.getAttribute('href')==='#cardLookupModal')&&!e.closest('form')&&e.getAttribute('aria-disabled')!=='true');}
@@ -386,12 +410,12 @@
   function diag(event){if(!diagEnabled||!EVENTS.has(event))return;const row=cleanEntry({event,at:Date.now(),...structure()});if(row){log.push(row);log=log.slice(-LIMIT);diagStore();}}
   function initDiagnostics(){if(canStore)try{const d=GM_getValue(DIAG_KEY,null);if(d?.enabled===true){diagEnabled=true;log=Array.isArray(d.log)?d.log.slice(-LIMIT).map(cleanEntry).filter(Boolean):[];}}catch{}$('diagOn').checked=diagEnabled;diag('INIT');}
   function clearDiagnostics(){diagEnabled=false;log=[];$('diagOn').checked=false;$('diagText').value='';$('diagText').hidden=true;if(canStore)try{GM_deleteValue(DIAG_KEY);}catch{$('diagOn').title='Diagnostic deletion failed; retry or clear extension storage.';}}
-  function report(){return JSON.stringify({version:'0.6.1',enabled:diagEnabled,structure:structure(),events:log},null,2);}
+  function report(){return JSON.stringify({version:'0.6.2',enabled:diagEnabled,structure:structure(),events:log},null,2);}
   $('diagOn').onchange=()=>{if(!$('diagOn').checked)return clearDiagnostics();diagEnabled=true;diag('ENABLE');};
   $('diagClear').onclick=clearDiagnostics;
   $('diagCopy').onclick=async()=>{const text=report();try{await navigator.clipboard.writeText(text);status('Diagnostics copied.');}catch{const el=$('diagText');el.value=text;el.hidden=false;el.select();status('Select and copy the diagnostic text.');}};
   $('diagExport').onclick=()=>{const url=URL.createObjectURL(new Blob([report()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='balance-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-  function importUI(open){$('importSurface').hidden=!open;$('importArea').hidden=!open;$('importOpen').setAttribute('aria-expanded',String(open));$('importCancel').hidden=!cards.length;}
+  function importUI(open){if(open){$('importMode').value='append';$('ignoreDuplicates').checked=true;previewImport();}$('importSurface').hidden=!open;$('importArea').hidden=!open;$('importOpen').setAttribute('aria-expanded',String(open));$('importCancel').hidden=!cards.length;}
   $('importOpen').onclick=()=>{if(minimized)$('minimize').click();$('panel').classList.remove('lookupCompact');$('compactLookup').textContent='Compact lookup';importUI(true);$('body').scrollTop=0;$('file').focus();};
   $('importCancel').onclick=()=>{generation++;pending=null;$('paste').value='';$('file').value='';$('mapping').hidden=true;for(const key of Object.keys(fields))$(key).replaceChildren();importUI(false);$('importOpen').focus();};
   $('settingsOpen').onclick=()=>{$('settings').open=!$('settings').open;if($('settings').open)$('settings').scrollIntoView({block:'nearest'});};
