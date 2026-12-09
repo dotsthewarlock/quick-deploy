@@ -1,0 +1,67 @@
+name: Edsby v0.1.2 adapter boundary acceptance
+on:
+  push:
+    branches: ['edsby-validate-v012']
+    paths: ['.github/workflows/edsby-synthetic.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Candidate identity and cheap preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code af58d4bc239c9293ddc00e5bc79fefcf4b39bb16 HEAD -- edsby-diagnostics
+          node --check edsby-diagnostics/edsby-diagnostics.user.js
+          python -m json.tool edsby-diagnostics/diagnostics.schema.json >/dev/null
+          python - <<'PY'
+          import pathlib
+          s=pathlib.Path('edsby-diagnostics/edsby-diagnostics.user.js').read_text()
+          assert s.count('// @match')==1 and '// @match        https://publicboard.edsby.com/*' in s
+          assert "location.hostname!=='127.0.0.1'" in s and "location.pathname!=='/edsby-synthetic-fixture'" in s
+          assert '// @grant        none' in s and '// @noframes' in s
+          assert all(x not in s for x in ['fetch(', 'XMLHttpRequest', 'WebSocket', 'sendBeacon', 'document.cookie', 'sessionStorage', 'innerHTML', 'GM_xmlhttpRequest', 'eval('])
+          assert s.count('localStorage.')==2 and 'localStorage.getItem(PREF)' in s and 'localStorage.setItem(PREF,m)' in s
+          print('Scope, HOLD, mode-only storage, syntax and prohibited APIs checked')
+          PY
+          sha256sum edsby-diagnostics/edsby-diagnostics.user.js
+      - name: Install pinned browser dependency
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          python -m pip check
+      - name: Check pinned browser dependency advisories
+        run: |
+          python - <<'PY'
+          import urllib.request,json
+          packages=[('playwright','1.65.3'),('greenlet','3.5.6')]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':[{'package':{'ecosystem':'PyPI','name':p},'version':v} for p,v in packages]}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=60) as response: r=json.load(response)['results']
+          assert len(r)==len(packages)
+          assert not any(x.get('vulns') for x in r),r
+          PY
+      - name: Bounded exact browser provision
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium && timeout --kill-after=5s 15s python -c "$probe"; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            timeout --kill-after=5s 120s python -m playwright install --with-deps chromium
+            timeout --kill-after=5s 15s python -c "$probe"
+          fi
+      - name: Exact-byte synthetic browser checks
+        run: python edsby-diagnostics/test-fixtures.py
