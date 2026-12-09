@@ -12,10 +12,10 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 3
+      "const": 4
     },
     "scriptVersion": {
-      "const": "0.1.4.5"
+      "const": "0.2.0"
     },
     "droppedEvents": {
       "type": "integer",
@@ -62,7 +62,12 @@
               "place",
               "course-safe",
               "course",
-              "messages"
+              "messages",
+              "school",
+              "district",
+              "calendar",
+              "search",
+              "other"
             ]
           },
           "metrics": {
@@ -90,7 +95,12 @@
                         "place",
                         "course-safe",
                         "course",
-                        "messages"
+                        "messages",
+                        "school",
+                        "district",
+                        "calendar",
+                        "search",
+                        "other"
                       ]
                     }
                   },
