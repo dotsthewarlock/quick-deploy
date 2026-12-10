@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Edsby Diagnostic Companion (Private pilot)
 // @namespace    labs.private.edsby-diagnostics
-// @version      0.2.2
+// @version      0.2.3
 // @description  Local activity reader and guarded categorical diagnostics.
 // @match        https://publicboard.edsby.com/*
 // @noframes
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION='0.2.2', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
+const VERSION='0.2.3', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
 if(window.top!==window.self||location.origin!=='https://publicboard.edsby.com')return;
 const ROUTES=Object.freeze({BaseParent:['home','HOME'],BaseParentChild:['child-activity','CHILD'],Place:['place','PLACE'],CourseSafe:['course-safe','SAFE'],Course:['course','COURSE'],Messages:['messages','MSG'],School:['school','SCHOOL'],District:['district','DISTRICT'],Calendar:['calendar','CAL'],Search:['search','SEARCH']});
 const PC=Object.freeze(Object.fromEntries([...Object.values(ROUTES),['other','OTHER'],['auth','AUTH'],['unknown','UNK']]));
@@ -44,7 +44,7 @@ const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:PC[page()],lo
 // Preserve the accepted predicates; expose only fixed categorical results.
 const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!profileOK()||!messagesOK()||(page()!=='home'&&!parentOK());
 if(document.querySelector('[data-labs-diagnostics]'))return;
-const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.2"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
+const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.3"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
 const int=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number.isFinite(v)?v:0)));
 
 const host=document.createElement('aside');host.setAttribute('data-labs-diagnostics','1');
@@ -429,17 +429,35 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
   const m=location.pathname.match(/^\/p\/BaseParentChild\/([1-9][0-9]{0,19})\/?$/);if(!m)return null;
   const pages=[...document.querySelectorAll('.xdl-root.BaseChild.BaseParentChild')].filter(displayed);if(pages.length!==1)return null;
   const feeds=[...pages[0].querySelectorAll('.ParentStudentActivity .ParentStudentActivity-body-messages')].filter(displayed);if(feeds.length!==1)return null;
-  return {id:'native-child:'+m[1],path:location.pathname,feed:feeds[0]};
+  return {id:'native-child:'+m[1],path:location.pathname,feed:feeds[0],root:pages[0]};
+ };
+ // Native initials are a display label only; the route remains the identity key.
+ const validInitials=value=>typeof value==='string'&&/^\p{L}{1,6}$/u.test(value);
+ const selectedInitials=f=>{
+  const rows=[...f.root.querySelectorAll('.BaseParentChildSelector .BaseParentChildSelector-child-selected')].filter(displayed);
+  if(rows.length>1)throw Error('ambiguous child selection');
+  if(!rows.length)return {row:null,label:null};
+  const row=rows[0],badges=[...row.querySelectorAll('.IconAndContentBox-icon > .IconAndContentBox-icon-initials.profpic-initials')].filter(n=>{
+   // The native visual badge is aria-hidden by design; check visual visibility, not accessibility exposure.
+   if(!n.getClientRects().length)return false;
+   for(let p=n;p&&p!==row;p=p.parentElement){const css=getComputedStyle(p);if(p.hidden||p.hasAttribute('inert')||css.display==='none'||css.visibility==='hidden'||css.visibility==='collapse'||css.opacity==='0'||css.contentVisibility==='hidden')return false}
+   return true;
+  });
+  if(badges.length>1)throw Error('ambiguous initials');
+  if(!badges.length)return {row,label:null};
+  const label=badges[0].innerText.trim();if(!validInitials(label))throw Error('invalid native initials');
+  return {row,label};
  };
  let bound=null,priorFeed=null,lastPath=location.pathname;
- const instruction=el('p','Confirm the child currently shown. Choose posts by native feed order and date; use Locate to check a post before selecting it.',nativePanel);
- const childLabelWrap=el('label','Confirm child label',nativePanel),childLabel=el('input','',childLabelWrap);childLabel.type='text';childLabel.maxLength=160;childLabel.autocomplete='off';childLabel.setAttribute('aria-label','Confirm child label');childLabel.placeholder='Child label';
+ const instruction=el('p','Uses dashboard initials for the selected child. If unavailable, enter the displayed initials. Choose posts by feed order and date; use Locate to check.',nativePanel);
+ const childLabelWrap=el('label','Child initials',nativePanel),childLabel=el('input','',childLabelWrap);childLabel.type='text';childLabel.maxLength=6;childLabel.autocomplete='off';childLabel.setAttribute('aria-label','Child initials');childLabel.placeholder='Dashboard initials';
  const nativeStatus=el('p','',nativePanel);nativeStatus.setAttribute('aria-label','Native capture status');nativeStatus.setAttribute('role','status');
  const choices=el('div','',nativePanel);choices.className='native-choices';
  const nativeActions=el('div','',nativePanel);
  const context=()=>{
   const f=childFeed(),label=childLabel.value.trim();
-  if(!bound||!f||f.feed!==bound.feed||f.path!==bound.path||f.id!==bound.id||!label||label!==bound.label)return null;
+  if(!bound||!f||f.feed!==bound.feed||f.path!==bound.path||f.id!==bound.id||!validInitials(label)||label!==bound.label)return null;
+  try{const native=selectedInitials(f);if(native.row!==bound.row||native.label!==bound.nativeLabel)return null}catch{return null}
   return {epoch,feed:f.feed,child:{id:f.id,label,sourceUrl:location.origin+f.path}};
  };
  const nativeAdapter=createNativeAdapter({doc:document,context,normalizeDate:date,existing:()=>[...records.values()],accept:acceptRecords});
@@ -447,12 +465,17 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
  const previewButton=button('Preview loaded posts',()=>{
   resetSelection();
   try{
-   const f=childFeed(),label=childLabel.value.trim();if(!f||!label||label.length>160)throw Error('context');
+   const f=childFeed();if(!f)throw Error('context');
    if(priorFeed&&priorFeed.path!==f.path&&priorFeed.feed===f.feed&&(!priorFeed.roots.length||priorFeed.roots.some(n=>f.feed.contains(n))))throw Error('stale feed');
    const roots=[...f.feed.querySelectorAll(NATIVE_ROOT)].filter(n=>!n.parentElement?.closest(NATIVE_ROOT));if(roots.length>100)throw Error('root limit');
+   const native=selectedInitials(f);
+   if(priorFeed&&priorFeed.path!==f.path&&native.row&&native.row===priorFeed.row)throw Error('stale selected child');
    const known=[...records.values()].flatMap(x=>x.childRefs).find(x=>x.id===f.id);
-   if(known&&(known.label!==label||known.sourceUrl!==location.origin+f.path))throw Error('child conflict');
-   bound={...f,label};priorFeed={path:f.path,feed:f.feed,roots};const p=nativeAdapter.preview();
+   const label=native.label||childLabel.value.trim()||(validInitials(known?.label)?known.label:'');
+   if(!validInitials(label))throw Error('initials required');
+   if(known&&(known.label!==label||known.sourceUrl!==location.origin+f.path)){resetSelection();nativeStatus.textContent='Preview rejected: existing child label conflicts; retained records unchanged';return}
+   childLabel.value=label;
+   bound={...f,label,row:native.row,nativeLabel:native.label};priorFeed={path:f.path,feed:f.feed,roots,row:native.row};const p=nativeAdapter.preview();
    for(const item of p.posts){
     const row=el('div','',choices);row.className='native-choice';
     const l=el('label','Post '+item.ordinal+' · '+item.publishedAt.slice(0,16).replace('T',' ')+' UTC',row);
@@ -461,18 +484,18 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
     button('Locate post '+item.ordinal,()=>{try{const n=nativeAdapter.locate(item.index);showActivity(false);n.scrollIntoView({block:'center'});n.setAttribute('tabindex','-1');n.focus({preventScroll:true})}catch{resetSelection();nativeStatus.textContent='Preview again: native feed changed'}},row);
    }
    nativeStatus.textContent='Eligible '+p.posts.length+'; skipped '+p.skipped;
-  }catch{resetSelection();nativeStatus.textContent='Preview rejected: check child label, feed readiness or selection limits'}
+  }catch{resetSelection();nativeStatus.textContent='Preview rejected: check dashboard initials, feed readiness or selection limits'}
  },nativeActions);
  const captureButton=button('Capture selected',()=>{
   try{const indices=[...choices.querySelectorAll('input:checked')].map(n=>Number(n.value));const n=nativeAdapter.capture(indices);resetSelection();nativeStatus.textContent='Captured '+n}
   catch{resetSelection();nativeStatus.textContent='Capture rejected: preview again; existing activity unchanged'}
  },nativeActions);captureButton.disabled=true;
  button('Cancel selection',()=>{resetSelection();nativeStatus.textContent='Selection cleared'},nativeActions);
- childLabel.addEventListener('input',()=>{resetSelection();nativeStatus.textContent='Confirm the label, then preview'});
+ childLabel.addEventListener('input',()=>{resetSelection();nativeStatus.textContent='Confirm initials, then preview'});
  nativeClear=()=>{resetSelection();childLabel.value='';priorFeed=null;nativeStatus.textContent='Capture selection cleared';nativePanel.open=false};
  nativeSync=ok=>{
   const path=location.pathname;
-  if(path!==lastPath){lastPath=path;resetSelection();childLabel.value='';nativePanel.open=false;nativeStatus.textContent='Native page changed; confirm child and preview again'}
+  if(path!==lastPath){lastPath=path;resetSelection();childLabel.value='';nativePanel.open=false;nativeStatus.textContent='Native page changed; preview again'}
   const usable=ok&&page()==='child-activity';previewButton.disabled=!usable;childLabel.disabled=!usable;nativePanel.hidden=!usable;
   if(!usable||bound&&!context()){resetSelection();if(!usable)childLabel.value=''}
  };

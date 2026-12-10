@@ -15,7 +15,7 @@
       "const": 4
     },
     "scriptVersion": {
-      "const": "0.2.2"
+      "const": "0.2.3"
     },
     "droppedEvents": {
       "type": "integer",
