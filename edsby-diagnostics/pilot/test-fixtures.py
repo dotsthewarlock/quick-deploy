@@ -1,4 +1,4 @@
-import json,pathlib,hashlib,zipfile,io
+import json,pathlib,hashlib,zipfile,io,tempfile
 from playwright.sync_api import sync_playwright
 P=pathlib.Path(__file__).parent
 src=(P/'edsby-diagnostics.user.js').read_text()
@@ -8,10 +8,12 @@ home=origin+'/p/BaseParent/900001'
 child=origin+'/p/BaseParentChild/900002'
 place=origin+'/p/Place/900003'
 login=origin+'/p/BasePublic/'
-unknown=origin+'/p/Unsupported/900004'
+unknown=origin+'/outside/900004'
 course=origin+'/p/Course/900007'
 safe=origin+'/p/CourseSafe/900008'
 messages=origin+'/p/Messages/900006'
+extra={origin+'/p/School/900010':'school',origin+'/p/District/900011':'district',origin+'/p/Calendar/900012':'calendar',origin+'/p/Search/900013':'search',origin+'/p/Unexpected/900014':'other'}
+auth_extra=origin+'/p/BasePublic/900015'
 secret='SYNTHETIC_PRIVATE_SENTINEL'
 fixture=f'''<!doctype html><html lang=en><meta charset=utf-8><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main><article>{secret}</article><input type=hidden value="{secret}"><button id="native">Native</button></main></html>'''
 with sync_playwright() as p:
@@ -22,20 +24,23 @@ with sync_playwright() as p:
  requests=[]
  def route(r):
   requests.append((r.request.url,r.request.resource_type))
-  if r.request.resource_type=='document' and r.request.url in {home,child,place,login,unknown,course,safe,messages}:
+  if r.request.resource_type=='document' and r.request.url in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra}:
    body=fixture if r.request.url!=login else fixture.replace('<main','<input type=password><main',1)
    r.fulfill(status=200,content_type='text/html',body=body)
   else:r.abort()
  ctx.route('**/*',route)
  page=ctx.new_page()
+ page.set_default_timeout(8000)
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  panel=page.locator('[data-labs-diagnostics]')
- def open_fixture(url,edit=None):
+ def open_fixture(url,edit=None,diagnostics=True):
   page.goto(url)
   if edit:page.evaluate(edit)
   page.add_script_tag(content=src)
   assert panel.count()==1
+  assert panel.get_by_role('button',name='Diagnostics',exact=True).get_attribute('aria-expanded')=='false'
+  if diagnostics:panel.get_by_role('button',name='Diagnostics',exact=True).click()
  def click(name):panel.get_by_role('button',name=name,exact=True).click()
  def download(name):
   with page.expect_download() as d:click(name)
@@ -49,6 +54,12 @@ with sync_playwright() as p:
   assert all(x not in json.dumps(r) for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
  open_fixture(login);blocked('AUTH_WAIT');assert ready()['eventCount']==0
  open_fixture(unknown);blocked('STARTUP')
+ open_fixture(auth_extra);blocked('AUTH_WAIT')
+ for url,kind in extra.items():
+  open_fixture(url);assert ready()['recording']=='ON' and export()['events'][-1]['page']==kind
+  page.evaluate("document.querySelector('#parent').remove()")
+  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
+  blocked('SUSPENDED')
  open_fixture(child,"document.querySelector('#profile').remove()")
  blocked('STARTUP')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
@@ -67,7 +78,7 @@ with sync_playwright() as p:
  page.wait_for_timeout(600)
  assert ready()['recording']=='ON' and export()['events'][:len(before)]==before
  # Unknown in-page route retains short buffer; no recording or export until recovery.
- page.evaluate('history.pushState(null,"","/p/Unsupported/900004")')
+ page.evaluate('history.pushState(null,"","/outside/900004")')
  page.wait_for_timeout(350);blocked('SUSPENDED')
  n=ready()['eventCount'];page.wait_for_timeout(600);assert ready()['eventCount']==n
  page.evaluate('history.pushState(null,"","/p/BaseParent/900001")')
@@ -118,7 +129,7 @@ with sync_playwright() as p:
  click('Off');data=export()
  page.evaluate('history.pushState(null,"","/p/Place/900003")');page.wait_for_timeout(600)
  assert export()==data
- page.reload();page.add_script_tag(content=src)
+ page.reload();page.add_script_tag(content=src);click('Diagnostics')
  assert ready()['reason']=='MODE_OFF' and export()['events']==[]
  assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode']
  click('Normal');assert ready()['recording']=='ON'
@@ -166,7 +177,7 @@ with sync_playwright() as p:
  page.wait_for_function("document.querySelector('[aria-label=\"Recent sanitized diagnostics\"]').textContent.includes(' HB CHILD ')",timeout=8000)
  click('Diagnostics')
  d=export()
- assert d['schemaVersion']==3 and any(e['type']=='heartbeat' for e in d['events']),d
+ assert d['schemaVersion']==4 and any(e['type']=='heartbeat' for e in d['events']),d
  for e in d['events']:
   expected=next(x['then']['properties']['metrics']['required'] for x in schema['properties']['events']['items']['allOf'] if x['if']['properties']['type']['const']==e['type'])
   assert set(e['metrics'])==set(expected),e
@@ -179,7 +190,128 @@ with sync_playwright() as p:
  page.wait_for_timeout(600)
  assert any(e['type']=='recovery' and e['metrics']['guardMask']&8 for e in export()['events'])
  assert all(x not in json.dumps(export()) for x in [secret,'900001','900002','900005','900006','/p/','synthetic.pdf','publicboard.edsby.com'])
+ # Synthetic, user-imported activity only.
+ open_fixture(child,"document.querySelector('main').insertAdjacentHTML('beforeend','<button id=older aria-label=\"Show Older Posts\">Older</button>')",diagnostics=False)
+ reader=panel.get_by_role('region',name='Activity reader')
+ advanced=reader.locator('[data-activity-advanced]')
+ assert not advanced.evaluate('e=>e.open')
+ advanced.locator('summary').click()
+ reader.get_by_role('button',name='Find older posts').click()
+ assert page.evaluate("document.activeElement.id")== 'older'
+ assert not reader.is_visible()
+ click('Activity')
+ assert reader.is_visible() and panel.get_by_label('Compact diagnostic summary').is_visible()
+ assert 'Native capture unavailable' in reader.inner_text()
+ first={'id':'sample-post-1','childRefs':[{'id':'child-a','label':'Child A','sourceUrl':child}],'publishedAt':'2026-12-01T10:00:00Z','capturedAt':'2026-12-09T12:00:00Z','author':'Teacher A','category':'Classroom','text':'Synthetic older activity','references':[{'kind':'photo','label':'Sample photo','url':'https://example.invalid/sample.jpg'},{'kind':'form','label':'Unresolved form','url':None}],'reviewedAt':None,'revision':1}
+ second={**first,'id':'sample-post-2','childRefs':[{'id':'child-b','label':'Child B','sourceUrl':origin+'/p/BaseParentChild/900099'}],'publishedAt':'2026-12-02T10:00:00Z','text':'Synthetic recent activity','references':[]}
+ def import_records(rs):
+  data={'schemaVersion':1,'kind':'edsby-activity','exportedAt':'2026-12-09T12:00:00Z','records':rs}
+  # Chromium's native path-backed file chooser preserves trusted change events.
+  # In-memory Playwright payloads can dispatch synthetic/untrusted events.
+  page.evaluate("""()=>{
+   window.fixtureFileTrusted=null;window.fixtureImportFinished=false;
+   const input=document.querySelector('[aria-label="Import activity JSON file"]');
+   input.addEventListener('change',e=>{window.fixtureFileTrusted=e.isTrusted},{once:true,capture:true});
+   const observer=new MutationObserver(()=>{window.fixtureImportFinished=true;observer.disconnect()});
+   observer.observe(document.querySelector('[aria-label="Activity status"]'),{childList:true,characterData:true,subtree:true});
+  }""")
+  with tempfile.TemporaryDirectory() as tmp:
+   sample=pathlib.Path(tmp)/'sample.json'
+   sample.write_text(json.dumps(data),encoding='utf-8')
+   with page.expect_file_chooser(timeout=5000) as chooser:
+    reader.get_by_role('button',name='Import JSON',exact=True).click()
+   chooser.value.set_files(str(sample))
+   assert page.evaluate('window.fixtureFileTrusted') is True,'File change must be trusted'
+   page.wait_for_function('window.fixtureImportFinished===true',timeout=5000)
+  print('Trusted file import:',reader.get_by_label('Activity status').inner_text())
+ def posts():return reader.locator('[data-activity-post]')
+ import_records([first,second])
+ page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===2")
+ assert 'Synthetic recent activity' in posts().first.inner_text()
+ assert '2 of 2 posts' in reader.get_by_label('Activity status').inner_text()
+ for label in ['Child','Category','Review status','Search posts','From date','To date','Memory expiry']:
+  assert reader.get_by_label(label,exact=True).count()==1,label
+ reader.get_by_label('Child',exact=True).select_option('child-a')
+ assert posts().count()==1 and 'older activity' in posts().first.inner_text()
+ reader.get_by_label('Child',exact=True).select_option('')
+ posts().first.locator('summary').click()
+ posts().first.get_by_role('button',name='Mark reviewed').click()
+ reader.get_by_label('Review status').select_option('reviewed')
+ assert posts().count()==1
+ reader.get_by_label('Review status').select_option('')
+ import_records([{**first,'childRefs':second['childRefs']}])
+ page.wait_for_function("document.querySelectorAll('[data-activity-post]')[1].textContent.includes('Child B')")
+ assert posts().count()==2
+ import_records([{**second,'capturedAt':'2026-12-09T13:00:00Z','text':'Synthetic revised recent activity'}])
+ page.wait_for_function("document.querySelector('[data-activity-post]').textContent.includes('revised recent activity')")
+ assert 'New' in posts().first.inner_text()
+ activity=json.loads(download('Export activity JSON'))
+ assert activity['schemaVersion']==1 and len(activity['records'])==2
+ assert len(activity['records'][0]['childRefs'])==2 and activity['records'][1]['revision']==2
+ # Reject unsafe links and conflicting identities without destroying the model.
+ import_records([{**second,'references':[{'kind':'photo','label':'bad','url':'javascript:alert(1)'}]}])
+ page.wait_for_function("document.querySelector('[aria-label=\"Activity status\"]').textContent.includes('Import rejected')")
+ assert json.loads(download('Export activity JSON'))['records']==activity['records']
+ import_records([{**second,'publishedAt':'2026-12-03T10:00:00Z'}])
+ page.wait_for_function("document.querySelector('[aria-label=\"Activity status\"]').textContent.includes('Import rejected')")
+ assert posts().count()==2
+ reader.get_by_label('Search posts').fill('older');assert posts().count()==1
+ reader.get_by_label('Search posts').fill('')
+ reader.get_by_label('From date').fill('2026-12-02');assert posts().count()==1
+ reader.get_by_label('From date').fill('')
+ reader.get_by_label('Category').select_option('Classroom');assert posts().count()==2
+ reader.get_by_label('Category').select_option('')
+ advanced.locator('summary').click()
+ assert not advanced.evaluate('e=>e.open')
+ pathlib.Path('edsby-visual').mkdir(exist_ok=True)
+ for width,height in [(390,700),(1280,900)]:
+  page.set_viewport_size({'width':width,'height':height})
+  rect=panel.bounding_box();assert rect and rect['x']>=0 and rect['x']+rect['width']<=width+1,rect
+  assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+  body=panel.locator('[data-labs-companion-body]')
+  header=panel.locator('[data-labs-companion-header]')
+  compact=panel.get_by_label('Compact diagnostic summary')
+  page.evaluate('()=>document.activeElement.blur()')
+  body.evaluate('e=>e.scrollTop=0')
+  def check_shell():
+   shell=panel.bounding_box()
+   for item in [header,compact]:
+    box=item.bounding_box()
+    assert box and box['y']>=shell['y']-1 and box['y']+box['height']<=shell['y']+shell['height']+1,(shell,box)
+  check_shell()
+  first_box=posts().first.bounding_box();body_box=body.bounding_box()
+  assert first_box and body_box and first_box['y']<body_box['y']+body_box['height'],(first_box,body_box)
+  page.screenshot(path=f'edsby-visual/activity-{width}.png')
+  advanced.locator('summary').click()
+  body.evaluate('e=>e.scrollTop=e.scrollHeight')
+  check_shell()
+  page.screenshot(path=f'edsby-visual/activity-{width}-scrolled.png')
+  body.evaluate('e=>e.scrollTop=0')
+  advanced.locator('summary').click()
+  body.evaluate('e=>e.scrollTop=0')
+ page.set_viewport_size({'width':390,'height':700})
+ # Diagnostics stay free of imported content and references.
+ click('Diagnostics');assert secret not in json.dumps(export())
+ assert all(v not in json.dumps(export()) for v in ['Synthetic older activity','Child A','sample-post-1','example.invalid','900099'])
+ click('Diagnostics')
+ # Guard loss clears the activity model. Recovery does not restore private records.
+ page.evaluate("document.querySelector('#profile').remove()")
+ page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===0")
+ assert reader.get_by_role('button',name='Export activity JSON').is_disabled()
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ page.wait_for_function("document.querySelector('[aria-label=\"Activity status\"]').textContent.includes('Import a local')")
+ import_records(activity['records']);page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===2")
+ assert json.loads(download('Export activity JSON'))['records']==activity['records']
+ reader.get_by_role('button',name='Purge activity').click();assert posts().count()==0
+ import_records(activity['records']);page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===2")
+ if not advanced.evaluate('e=>e.open'):advanced.locator('summary').click()
+ reader.get_by_label('Memory expiry').select_option('1')
+ # Advance only the fixture's wall-clock reading, keeping the native polling timer.
+ page.evaluate('()=>{const now=Date.now;Date.now=()=>now()+3601000}')
+ page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===0")
+ assert reader.get_by_role('button',name='Export activity JSON').is_disabled()
+ assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode']
  assert not errors,errors
- assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages} for u,t in requests),requests
+ assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra} for u,t in requests),requests
  b.close()
-print('v0.1.4.5 instrumentation, expanded route guards, compact summary and affected regressions PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.2.0 partial import-only activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
