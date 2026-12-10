@@ -1,5 +1,5 @@
 import json,pathlib,hashlib,zipfile,io,tempfile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 P=pathlib.Path(__file__).parent
 src=(P/'edsby-diagnostics.user.js').read_text()
 schema=json.loads((P/'diagnostics.schema.json').read_text())
@@ -47,7 +47,11 @@ with sync_playwright() as p:
   return pathlib.Path(d.value.path()).read_bytes()
  def export():return json.loads(download('Export JSON'))
  def ready():return json.loads(download('Readiness JSON'))
+ def wait_recording():
+  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=ON')",timeout=4000)
  def blocked(reason):
+  # Observe the actual polled guard transition before asserting exported readiness.
+  expect(panel.get_by_role('button',name='Export JSON',exact=True)).to_be_disabled(timeout=4000)
   r=ready()
   assert r['reason']==reason and r['recording']=='OFF',r
   assert panel.get_by_role('button',name='Export JSON',exact=True).is_disabled()
@@ -63,32 +67,33 @@ with sync_playwright() as p:
  open_fixture(child,"document.querySelector('#profile').remove()")
  blocked('STARTUP')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
- page.wait_for_timeout(600)
+ wait_recording()
  assert ready()['recording']=='ON' and len(export()['events'])>=2
  open_fixture(home)
  assert ready()['recording']=='ON' and export()['mode']=='aggressive'
  for path,kind in [('/p/BaseParentChild/900002','child-activity'),('/p/Place/900003','place'),('/p/BaseParent/900001','home')]:
-  page.evaluate('(p)=>history.pushState(null,"",p)',path);page.wait_for_timeout(350)
+  page.evaluate('(p)=>history.pushState(null,"",p)',path)
+  page.wait_for_function("kind=>[...document.querySelectorAll('[data-labs-diagnostics] [role=status]')].some(n=>n.textContent.startsWith('aggressive | '+kind+' | Ready |'))",arg=kind,timeout=4000)
   assert export()['events'][-1]['page']==kind
  before=export()['events']
  page.evaluate("document.querySelector('#profile').remove()")
- page.wait_for_timeout(350);blocked('SUSPENDED')
+ blocked('SUSPENDED')
  assert ready()['eventCount']==len(before)
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
- page.wait_for_timeout(600)
+ wait_recording()
  assert ready()['recording']=='ON' and export()['events'][:len(before)]==before
  # Unknown in-page route retains short buffer; no recording or export until recovery.
  page.evaluate('history.pushState(null,"","/outside/900004")')
- page.wait_for_timeout(350);blocked('SUSPENDED')
+ blocked('SUSPENDED')
  n=ready()['eventCount'];page.wait_for_timeout(600);assert ready()['eventCount']==n
  page.evaluate('history.pushState(null,"","/p/BaseParent/900001")')
- page.wait_for_timeout(350);assert ready()['recording']=='ON'
+ wait_recording();assert ready()['recording']=='ON'
  # Mobile native structural variants, not source HTML.
  mobile="""document.querySelector('#profile').remove();document.querySelector('#messages').remove();document.querySelector('nav').insertAdjacentHTML('beforeend','<div class="UserSidebar-wrap-controls"><div class="xds-controls-sidebar-wrap-controls-logout" role="button"></div></div><div class="xds-MasterMobileControls-tabBar"><div class="MasterMobileControls-messages" role="navigation" aria-label="Messages"></div></div>')"""
  open_fixture(child,mobile)
  assert ready()['recording']=='ON'
  page.evaluate("document.querySelector('.UserSidebar-wrap-controls').remove()")
- page.wait_for_timeout(350);blocked('SUSPENDED')
+ blocked('SUSPENDED')
  open_fixture(child,mobile.replace('xds-controls-sidebar-wrap-controls-logout" role="button"','xds-controls-sidebar-wrap-controls-profile" role="link" aria-label="Profile"'))
  assert ready()['recording']=='ON'
  # Child-only mobile Home variant: no parent anchor; native Home and Messages
@@ -141,21 +146,23 @@ with sync_playwright() as p:
   assert all(x.encode() not in z.read(name) for name in z.namelist() for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
  # Actual login signal clears and locks even after controls return.
  page.evaluate('document.body.append(Object.assign(document.createElement("input"),{type:"password"}))')
- page.wait_for_timeout(350);blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ blocked('AUTH_WAIT');assert ready()['eventCount']==0
  page.evaluate('document.querySelector("input[type=password]").remove()')
  page.wait_for_timeout(600);blocked('AUTH_WAIT')
  # Persistent uncertainty clears old buffer; valid context can begin a fresh sequence.
  open_fixture(home)
  page.evaluate("document.querySelector('#profile').remove()")
- page.wait_for_timeout(10800);blocked('SUSPENDED');assert ready()['eventCount']==0
+ blocked('SUSPENDED')
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=OFF N=0 ')",timeout=12000)
+ assert ready()['eventCount']==0
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
- page.wait_for_timeout(1300);assert ready()['recording']=='ON'
+ wait_recording();assert ready()['recording']=='ON'
  # Additional route categories retain all existing corroborating guards.
  for url,kind in [(course,'course'),(safe,'course-safe'),(messages,'messages')]:
   open_fixture(url)
   assert ready()['recording']=='ON' and export()['events'][-1]['page']==kind
   page.evaluate("document.querySelector('#parent').remove()")
-  page.wait_for_timeout(350);blocked('SUSPENDED')
+  blocked('SUSPENDED')
  # Compact view, real user click, structural-only growth and heartbeat.
  open_fixture(child,"document.querySelector('main').insertAdjacentHTML('beforeend','<button id=older aria-label=\"Show Older Posts\">Older</button><a href=/synthetic.pdf>Document</a>')")
  page.locator('#older').evaluate("e=>e.addEventListener('click',()=>setTimeout(()=>{for(let i=0;i<3;i++)document.querySelector('main').append(document.createElement('img'))},100))")
@@ -185,9 +192,9 @@ with sync_playwright() as p:
  click('Off');d=export();page.locator('#older').click();page.wait_for_timeout(5500);assert export()==d
  click('Aggressive')
  page.evaluate("document.querySelector('#profile').remove()")
- page.wait_for_timeout(400);blocked('SUSPENDED')
+ blocked('SUSPENDED')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
- page.wait_for_timeout(600)
+ wait_recording()
  assert any(e['type']=='recovery' and e['metrics']['guardMask']&8 for e in export()['events'])
  assert all(x not in json.dumps(export()) for x in [secret,'900001','900002','900005','900006','/p/','synthetic.pdf','publicboard.edsby.com'])
  # Synthetic, user-imported activity only.
@@ -314,4 +321,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra} for u,t in requests),requests
  b.close()
-print('v0.2.2 activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.2.3 activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
