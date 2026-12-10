@@ -26,7 +26,9 @@ missing=post(106,206,'',body=False)
 bad_id=post('invalid',207,'INVALID_ID_SENTINEL')
 feed_a=first+unselected+invalid_date+conflicting_date+hidden+missing+bad_id
 feed_b=post(101,201,'<p>Shared synthetic <strong>classroom</strong> update</p><p>Second line</p>')+post(108,208,'<p>Second child recent activity</p>',dt=date2,tag='time')
-fixture=lambda feed: f'<!doctype html><html lang="en"><meta charset=utf-8><body class="body-BaseParentChild"><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main class="xdl-root BaseChild BaseParentChild"><section class="ParentStudentActivity"><div id="feed" class="ParentStudentActivity-body-messages">{feed}</div></section></main></body></html>'
+def badges(which):
+ return '<div class="BaseParentChildSelector"><div class="IconAndContentBox"><div class="IconAndContentBox-icon"><div class="IconAndContentBox-icon-initials profpic-initials" aria-hidden="true">ZZ</div></div></div><div class="BaseParentChildSelector-child-selected IconAndContentBox"><div class="IconAndContentBox-icon"><div class="IconAndContentBox-icon-initials profpic-initials" aria-hidden="true">'+which+'</div></div></div></div>'
+fixture=lambda feed: f'<!doctype html><html lang="en"><meta charset=utf-8><body class="body-BaseParentChild"><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main class="xdl-root BaseChild BaseParentChild"><div id="child-selector">{badges("QA" if feed==feed_a else "QB")}</div><section class="ParentStudentActivity"><div id="feed" class="ParentStudentActivity-body-messages">{feed}</div></section></main></body></html>'
 with sync_playwright() as p:
  b=p.chromium.launch()
  assert b.version=='159.0.8154.6',b.version
@@ -49,18 +51,34 @@ with sync_playwright() as p:
  def open_page(url,source):
   page.goto(url);page.add_script_tag(content=source)
   assert panel.count()==1
+ def wait_navigation(url):
+  # The production heartbeat may reconcile on its second tick; wait on its actual state.
+  page.wait_for_function("""home=>{
+   const panel=document.querySelector('[data-activity-native]');
+   const status=panel.querySelector('[aria-label="Native capture status"]');
+   const capture=[...panel.querySelectorAll('button')].find(n=>n.textContent==='Capture selected');
+   return panel.hidden===home && !panel.open && capture.disabled
+      && panel.querySelector('[aria-label="Child initials"]').value===''
+      && status.textContent.startsWith('Native page changed');
+  }""",arg=url==home,timeout=4000)
+ def wait_selection_cleared():
+  page.wait_for_function("""()=>{
+   const panel=document.querySelector('[data-activity-native]');
+   const capture=[...panel.querySelectorAll('button')].find(n=>n.textContent==='Capture selected');
+   return capture.disabled && !panel.querySelector('.native-choices input');
+  }""",timeout=4000)
  def move(url,feed):
   # Synthetic SPA navigation only; no provider requests.
-  page.evaluate("""({url,feed})=>{history.pushState(null,'',url);document.querySelector('#feed').innerHTML=feed}""",{'url':url,'feed':feed})
-  page.wait_for_timeout(350)
+  changed=page.url!=url
+  pending=panel.locator('[data-activity-native] .native-choices input').count()>0
+  page.evaluate("""({url,feed,badge})=>{history.pushState(null,'',url);document.querySelector('#feed').innerHTML=feed;document.querySelector('#child-selector').innerHTML=badge}""",{'url':url,'feed':feed,'badge':badges('QA' if url==child_a else 'QB')})
+  if changed:wait_navigation(url)
+  elif pending:wait_selection_cleared()
  def status(expected):
   page.wait_for_function("(s)=>document.querySelector('[aria-label=\"Native capture status\"]').textContent.startsWith(s)",arg=expected,timeout=4000)
  def preview(expected):
   capture_panel=panel.locator('[data-activity-native]')
   if not capture_panel.evaluate('e=>e.open'):capture_panel.locator('summary').click()
-  label=panel.get_by_label('Confirm child label')
-  if not label.input_value():
-   label.fill('Synthetic A' if page.url==child_a else 'Synthetic B')
   click('Preview loaded posts');status(expected)
  def capture(expected,indices):
   for i in indices:panel.get_by_label('Select post '+str(i),exact=True).check()
@@ -77,9 +95,16 @@ with sync_playwright() as p:
  assert 'UNSELECTED_SENTINEL' not in panel.inner_text()
  assert not panel.locator('[data-activity-native]').evaluate('e=>e.open')
  panel.locator('[data-activity-native] summary').click()
+ # Missing badge and empty label must reject; manual initials are an explicit fallback.
+ page.evaluate("document.querySelector('#child-selector').replaceChildren()")
  click('Preview loaded posts');status('Preview rejected')
  assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled()
- panel.get_by_label('Confirm child label').fill('Synthetic A')
+ panel.get_by_label('Child initials').fill('QA')
+ preview('Eligible 2; skipped 5')
+ click('Cancel selection')
+ page.evaluate("(html)=>document.querySelector('#child-selector').innerHTML=html",badges('QA'))
+ panel.get_by_label('Child initials').fill('')
+
  page.evaluate("""()=>{
   window.unselectedReads=0;
   const text=document.querySelector('#unselected').firstChild;
@@ -87,8 +112,9 @@ with sync_playwright() as p:
   Object.defineProperty(text,'nodeValue',{get(){window.unselectedReads++;return getter.call(this)}});
  }""")
  panel.get_by_role('button',name='Preview loaded posts').evaluate('e=>e.click()')
- assert panel.get_by_label('Native capture status').inner_text()=='Confirm the label, then preview'
+ assert panel.get_by_label('Native capture status').inner_text()=='Confirm initials, then preview'
  preview('Eligible 2; skipped 5')
+ assert panel.get_by_label('Child initials').input_value()=='QA'
  assert page.evaluate('window.unselectedReads')==0
  assert 'UNSELECTED_SENTINEL' not in panel.inner_text()
  click('Locate post 1')
@@ -102,7 +128,7 @@ with sync_playwright() as p:
  assert records[0]['text']==expected,records
  assert records[0]['id']=='native:101:201' and records[0]['publishedAt']=='2026-12-01T10:00:00.000Z'
  assert records[0]['references']==[] and records[0]['author']==''
- assert records[0]['childRefs'][0]['id']=='native-child:900002'
+ assert records[0]['childRefs'][0]['id']=='native-child:900002' and records[0]['childRefs'][0]['label']=='QA'
  assert all(x not in json.dumps(records) for x in ['HEADER_SENTINEL','REPLY_SENTINEL','HIDDEN_SENTINEL','ARIA_SENTINEL','CSS_SENTINEL','CONTROL_SENTINEL','ATTACHMENT_SENTINEL','UNSELECTED_SENTINEL','example.invalid'])
  panel.locator('[data-activity-post] summary').click()
  click('Mark reviewed')
@@ -117,11 +143,12 @@ with sync_playwright() as p:
  # Capture from the second child within the same document; shared record merges.
  # Route changes with old feed nodes still present must fail closed.
  page.evaluate("(url)=>history.pushState(null,'',url)",child_b)
- page.wait_for_timeout(350)
+ wait_navigation(child_b)
  preview('Preview rejected')
  move(child_b,feed_b);preview('Eligible 2; skipped 0');capture('Captured 2',[1,2])
  records=activity()
  assert len(records)==2 and len(records[0]['childRefs'])==2 and records[0]['reviewedAt']==reviewed
+ assert [x['label'] for x in records[0]['childRefs']]==['QA','QB']
  assert records[1]['id']=='native:108:208' and records[1]['publishedAt']=='2026-12-02T11:00:00.000Z'
  assert records[1]['text']=='Second child recent activity'
  assert 'Second child recent activity' in panel.locator('[data-activity-post]').first.inner_text()
@@ -132,6 +159,15 @@ with sync_playwright() as p:
  page.screenshot(path='edsby-visual/native-selection-390.png')
  click('Cancel selection')
  page.set_viewport_size({'width':900,'height':850})
+ # Known initials are reused without a badge; mismatched native initials fail closed.
+ page.evaluate("document.querySelector('#child-selector').replaceChildren()")
+ panel.get_by_label('Child initials').fill('')
+ preview('Eligible 2; skipped 0')
+ assert panel.get_by_label('Child initials').input_value()=='QB'
+ click('Cancel selection')
+ page.evaluate("(html)=>document.querySelector('#child-selector').innerHTML=html",badges('QC'))
+ preview('Preview rejected: existing child label conflicts')
+ assert activity()==records
  # Same source ID and date, new content: revision and review reset.
  move(child_b,post(101,201,'<p>Edited classroom update</p>')+post(108,208,'<p>Second child recent activity</p>',dt=date2,tag='time'))
  preview('Eligible 2; skipped 0');capture('Captured 1',[1])
@@ -153,7 +189,7 @@ with sync_playwright() as p:
  preview('Eligible 2; skipped 5')
  panel.get_by_label('Select post 1',exact=True).check()
  move(child_a,feed_a)
- if not panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled():click('Capture selected');status('Capture rejected')
+ assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled()
  assert activity()==records
  # A bounded batch must not partially commit when selected text is invalid.
  move(child_a,post(301,401,'valid new')+post(302,402,'x'*16001))
@@ -167,8 +203,10 @@ with sync_playwright() as p:
  panel.get_by_role('button',name='Capture selected').evaluate('e=>e.disabled=false')
  click('Capture selected');status('Capture rejected');assert activity()==records
  # Non-child scope and private diagnostic separation.
- move(home,'');assert panel.locator('[data-activity-native]').is_hidden()
- d=read_diag();assert all(x not in json.dumps(d) for x in ['native:101:201','Edited classroom','Synthetic A','Synthetic B','900099','example.invalid'])
+ move(home,'')
+ panel.locator('[data-activity-native]').wait_for(state='hidden',timeout=2500)
+ assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled()
+ d=read_diag();assert all(x not in json.dumps(d) for x in ['native:101:201','Edited classroom','QA','QB','900099','example.invalid'])
  move(child_a,feed_a);preview('Eligible 2; skipped 5')
  panel.get_by_label('Select post 1',exact=True).check()
  page.evaluate("document.querySelector('#profile').remove()")
@@ -188,6 +226,6 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {child_a,child_b,home} for u,t in requests),requests
  b.close()
-print('A1-A8 exact candidate native activation synthetic integration PASS; actual native acceptance pending')
+print('v0.2.3 selected dashboard initials, existing capture and merge synthetic integration PASS; actual native acceptance pending')
 print('Candidate SHA256',hashlib.sha256(src.encode()).hexdigest())
 print('Adapter SHA256',hashlib.sha256(adapter.encode()).hexdigest())
