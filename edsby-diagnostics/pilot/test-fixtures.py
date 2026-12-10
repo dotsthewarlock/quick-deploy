@@ -314,4 +314,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra} for u,t in requests),requests
  b.close()
-print('v0.2.0 partial import-only activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.2.1 partial import-only activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
