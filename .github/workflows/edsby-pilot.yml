@@ -1,0 +1,88 @@
+name: Edsby v0.2.3 dashboard initials synthetic acceptance
+on:
+  push:
+    branches: ['edsby-validate-v0230-r5']
+    paths: ['.github/workflows/edsby-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Candidate identity and cheap preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code 92105603605597414c3f59dd6434e06b3ff71b3b HEAD -- edsby-diagnostics/pilot
+          node --check edsby-diagnostics/pilot/edsby-diagnostics.user.js
+          python -m json.tool edsby-diagnostics/pilot/diagnostics.schema.json >/dev/null
+          python -m json.tool edsby-diagnostics/pilot/activity.schema.json >/dev/null
+          node --check edsby-diagnostics/pilot/native-adapter.js
+          python -m py_compile edsby-diagnostics/pilot/test-fixtures.py edsby-diagnostics/pilot/test-native-adapter.py
+          python - <<'PY'
+          import pathlib
+          s=pathlib.Path('edsby-diagnostics/pilot/edsby-diagnostics.user.js').read_text()
+          assert s.count('// @match')==1 and '// @match        https://publicboard.edsby.com/*' in s
+          assert "location.origin!=='https://publicboard.edsby.com'" in s and 'window.top!==window.self' in s
+          assert '// @grant        none' in s and '// @noframes' in s
+          assert all(x not in s for x in ['fetch(', 'XMLHttpRequest', 'WebSocket', 'sendBeacon', 'document.cookie', 'sessionStorage', 'innerHTML', 'GM_xmlhttpRequest', 'eval('])
+          assert all(x not in s for x in ['indexedDB', 'MutationObserver', 'data-labs-session', 'document.referrer', 'location.href', 'navigator.sendBeacon'])
+          assert "let consented=true,mode='aggressive'" in s and 'if(e.isTrusted)fn(e)' in s and "auth:reason==='AUTH_WAIT'?'WAIT'" in s
+          assert s.count('localStorage.')==2 and 'localStorage.getItem(PREF)' in s and 'localStorage.setItem(PREF,m)' in s
+          assert "PREF='labs.edsby.pilot.mode'" in s and "if(page()==='auth'||loginPresent()){lock();return false}" in s
+          assert "navPresent('Profile')" in s and "navPresent('Messages')" in s and "navPresent('BaseParent')" in s
+          assert 'NATIVE_ADAPTER_HOLD' not in s and s.count('const createNativeAdapter=')==1
+          assert 'Child initials' in s and 'BaseParentChildSelector-child-selected' in s and 'Preview loaded posts' in s and 'Capture selected' in s
+          a=pathlib.Path('edsby-diagnostics/pilot/native-adapter.js').read_text()
+          assert 'const createNativeAdapter=' in a and '// BEGIN EMBEDDED NATIVE ADAPTER\n'+a+' // END EMBEDDED NATIVE ADAPTER' in s
+          assert all(x not in a for x in ['fetch(', 'XMLHttpRequest', 'WebSocket', 'sendBeacon', 'document.cookie', 'localStorage', 'sessionStorage', 'indexedDB', 'window.open', 'location.href', 'innerHTML', 'MutationObserver', 'setInterval', 'setTimeout', 'eval(', '.click('])
+          print('Exact embedded adapter, trusted actions, and network/storage exclusions checked')
+          PY
+          sha256sum edsby-diagnostics/pilot/edsby-diagnostics.user.js
+      - name: Install pinned browser dependency
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          python -m pip check
+      - name: Check pinned browser dependency advisories
+        run: |
+          python - <<'PY'
+          import urllib.request,json
+          packages=[('playwright','1.65.3'),('greenlet','3.5.6')]
+          req=urllib.request.Request('https://api.osv.dev/v1/querybatch',data=json.dumps({'queries':[{'package':{'ecosystem':'PyPI','name':p},'version':v} for p,v in packages]}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=60) as response: r=json.load(response)['results']
+          assert len(r)==len(packages)
+          assert not any(x.get('vulns') for x in r),r
+          PY
+      - name: Bounded exact browser provision
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium && timeout --kill-after=5s 15s python -c "$probe"; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            timeout --kill-after=5s 120s python -m playwright install --with-deps chromium
+            timeout --kill-after=5s 15s python -c "$probe"
+          fi
+      - name: Exact-byte intercepted-origin browser checks
+        run: python edsby-diagnostics/pilot/test-fixtures.py
+
+      - name: Native adapter synthetic integration with exact shared reader
+        run: python edsby-diagnostics/pilot/test-native-adapter.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: edsby-v0230-synthetic-visual
+          path: edsby-visual/*.png
+          if-no-files-found: error
+          retention-days: 7
