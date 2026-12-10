@@ -1,5 +1,5 @@
-// Isolated adapter source. Not loaded by the installable userscript.
-// Composed only into trusted synthetic fixtures until native activation is authorized.
+// Native adapter source; embedded byte-for-byte in the standalone userscript.
+// Invocation requires explicit trusted preview/capture actions and a verified feed context.
 const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
  const ROOT='.xds-FeedItemComponent-component.xds-feeds-feedItem-threadRoot.ParentStudentActivity-body-messages-item';
  const BODY='.xds-FeedItemComponent-contents .feedItemBody .InspectMarkdownField-mdbody';
@@ -13,7 +13,8 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
   const c=context();if(!c||!c.child||typeof c.child.id!=='string'||!c.child.id||typeof c.child.label!=='string'||!c.child.label||typeof c.child.sourceUrl!=='string')return fail();
   const u=new URL(c.child.sourceUrl);
   if(u.origin!==doc.location.origin||u.pathname!==doc.location.pathname||u.search||u.hash||!/^\/p\/BaseParentChild\/[0-9]+\/?$/.test(u.pathname))return fail();
-  return {epoch:c.epoch,child:{id:c.child.id,label:c.child.label,sourceUrl:u.href}};
+  if(!c.feed?.isConnected||!visible(c.feed))return fail();
+  return {epoch:c.epoch,feed:c.feed,child:{id:c.child.id,label:c.child.label,sourceUrl:u.href}};
  };
  const visible=n=>{
   if(!n?.isConnected)return false;
@@ -37,8 +38,9 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
   if(bodies.length!==1)return null;
   return {root,body:bodies[0],nid,thread,id:'native:'+nid+':'+thread,publishedAt:canonical[0]};
  };
- const scan=()=>{
-  const roots=Array.from(doc.querySelectorAll(ROOT)).filter(n=>!n.parentElement?.closest(ROOT));
+ const same=(a,b)=>a.feed===b.feed&&a.epoch===b.epoch&&JSON.stringify(a.child)===JSON.stringify(b.child);
+ const scan=ctx=>{
+  const roots=Array.from(ctx.feed.querySelectorAll(ROOT)).filter(n=>!n.parentElement?.closest(ROOT));
   if(roots.length>LIMIT_ROOTS)return fail();
   const nids=new Map(),threads=new Map(),pairs=new Set();
   const seen=(nid,thread)=>{
@@ -57,7 +59,7 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
    if(!validId(nid)||!validId(thread))continue;
    seen(nid,thread);const pair=nid+':'+thread;if(pairs.has(pair))return fail();pairs.add(pair);
   }
-  const entries=roots.map(metadata).filter(Boolean);
+  const entries=roots.map((root,i)=>{const m=metadata(root);return m?{...m,ordinal:i+1}:null}).filter(Boolean);
   return {entries,skipped:roots.length-entries.length};
  };
  const textOf=body=>{
@@ -79,23 +81,30 @@ const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
  };
  const clear=()=>{pending=null};
  const preview=()=>{
-  clear();const ctx=contextNow(),found=scan();
+  clear();const ctx=contextNow(),found=scan(ctx);
   pending={ctx,entries:found.entries};
-  return {posts:found.entries.map((x,index)=>({index,publishedAt:x.publishedAt})),skipped:found.skipped};
+  return {posts:found.entries.map((x,index)=>({index,ordinal:x.ordinal,publishedAt:x.publishedAt})),skipped:found.skipped};
  };
  const capture=indices=>{
   const prior=pending;clear();
   if(!prior||!Array.isArray(indices)||!indices.length||indices.length>LIMIT_SELECTED||new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=prior.entries.length))return fail();
   const ctx=contextNow();
-  if(JSON.stringify(ctx)!==JSON.stringify(prior.ctx))return fail();
-  const now=scan().entries,byRoot=new Map(now.map(x=>[x.root,x])),capturedAt=new Date().toISOString();
+  if(!same(ctx,prior.ctx))return fail();
+  const now=scan(ctx).entries,byRoot=new Map(now.map(x=>[x.root,x])),capturedAt=new Date().toISOString();
   const selected=indices.map(i=>{
    const old=prior.entries[i],current=byRoot.get(old.root);
    if(!current||current.id!==old.id||current.body!==old.body||current.publishedAt!==old.publishedAt)return fail();
    return {id:current.id,childRefs:[ctx.child],publishedAt:current.publishedAt,capturedAt,author:'',category:'Activity',text:textOf(current.body),references:[],reviewedAt:null,revision:1};
   });
-  if(JSON.stringify(contextNow())!==JSON.stringify(ctx))return fail();
+  if(!same(contextNow(),ctx))return fail();
   accept(selected);return selected.length;
  };
- return Object.freeze({preview,capture,clear});
+ const locate=index=>{
+  if(!pending||!Number.isInteger(index)||index<0||index>=pending.entries.length)return fail();
+  const ctx=contextNow();if(!same(ctx,pending.ctx))return fail();
+  const old=pending.entries[index],current=metadata(old.root);
+  if(!ctx.feed.contains(old.root)||!current||current.id!==old.id||current.body!==old.body||current.publishedAt!==old.publishedAt)return fail();
+  return current.root;
+ };
+ return Object.freeze({preview,capture,clear,locate});
 };

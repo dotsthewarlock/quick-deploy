@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Edsby Diagnostic Companion (Private pilot)
 // @namespace    labs.private.edsby-diagnostics
-// @version      0.2.1
+// @version      0.2.2
 // @description  Local activity reader and guarded categorical diagnostics.
 // @match        https://publicboard.edsby.com/*
 // @noframes
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION='0.2.1', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
+const VERSION='0.2.2', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
 if(window.top!==window.self||location.origin!=='https://publicboard.edsby.com')return;
 const ROUTES=Object.freeze({BaseParent:['home','HOME'],BaseParentChild:['child-activity','CHILD'],Place:['place','PLACE'],CourseSafe:['course-safe','SAFE'],Course:['course','COURSE'],Messages:['messages','MSG'],School:['school','SCHOOL'],District:['district','DISTRICT'],Calendar:['calendar','CAL'],Search:['search','SEARCH']});
 const PC=Object.freeze(Object.fromEntries([...Object.values(ROUTES),['other','OTHER'],['auth','AUTH'],['unknown','UNK']]));
@@ -44,7 +44,7 @@ const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:PC[page()],lo
 // Preserve the accepted predicates; expose only fixed categorical results.
 const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!profileOK()||!messagesOK()||(page()!=='home'&&!parentOK());
 if(document.querySelector('[data-labs-diagnostics]'))return;
-const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.1"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
+const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.2"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
 const int=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number.isFinite(v)?v:0)));
 
 const host=document.createElement('aside');host.setAttribute('data-labs-diagnostics','1');
@@ -200,7 +200,7 @@ document.addEventListener('click',e=>{
  try{const u=new URL(a.getAttribute('href'),location.origin);if(u.origin===location.origin&&pages.includes(routeCategory(u.pathname))){pending=null;add('action',{code:'native-navigation'});lastObservation='NAV'}}catch{}
 },{capture:true,signal:listeners.signal});
 
-// User-imported activity only. Native capture remains unavailable.
+// User-selected local activity capture and explicit JSON import.
 // No provider requests, persistent activity storage, or automatic media loading.
 {
  const MAX_RECORDS=1000,MAX_BYTES=2097152;
@@ -239,11 +239,13 @@ document.addEventListener('click',e=>{
   return next;
  };
  let records=new Map(),firstImport=null,epoch=0,renderLimit=30,wasSafe=false;
+ let nativeClear=()=>{},nativeSync=()=>{};
  const safe=()=>!locked&&!terminal&&!auth()&&suspendedAt===null;
  const wrap=el('section','',activityPanel);wrap.setAttribute('data-activity-reader','1');
  el('h2','Recent activity',wrap);
- el('p','Local JSON reader. Native capture unavailable pending scope authorization.',wrap);
+ el('p','Selected native activity and local JSON. Text only; manual navigation.',wrap);
  const notice=el('p','',wrap);notice.setAttribute('role','status');notice.setAttribute('aria-label','Activity status');
+ const nativePanel=el('details','',wrap);nativePanel.setAttribute('data-activity-native','1');el('summary','Capture loaded activity',nativePanel);
  const advanced=el('details','',wrap);advanced.setAttribute('data-activity-advanced','1');el('summary','Filters and native navigation',advanced);
  const nav=el('div','',advanced);
  const focusNative=n=>{if(!safe())return;if(n&&!host.contains(n)){showActivity(false);n.scrollIntoView({block:'center'});n.focus()}else notice.textContent='Native control unavailable'};
@@ -276,7 +278,7 @@ document.addEventListener('click',e=>{
   if(!ok){notice.textContent='Context unavailable; activity cleared';return}
   const q=search.value.trim().toLowerCase(),lower=from.value,upper=to.value;
   const found=all.filter(x=>(!children.value||x.childRefs.some(c=>c.id===children.value))&&(!categories.value||x.category===categories.value)&&(!state.value||(state.value==='reviewed'?x.reviewedAt:!x.reviewedAt))&&(!q||[x.text,x.author,x.category].some(v=>v.toLowerCase().includes(q)))&&(!lower||x.publishedAt&&x.publishedAt.slice(0,10)>=lower)&&(!upper||x.publishedAt&&x.publishedAt.slice(0,10)<=upper)).sort((a,b)=>(b.publishedAt||'').localeCompare(a.publishedAt||'')||b.capturedAt.localeCompare(a.capturedAt)||a.id.localeCompare(b.id));
-  notice.textContent=all.length?found.length+' of '+all.length+' posts; '+all.filter(x=>!x.reviewedAt).length+' unreviewed; memory only':'Import a local activity JSON file. Native capture is not enabled.';
+  notice.textContent=all.length?found.length+' of '+all.length+' posts; '+all.filter(x=>!x.reviewedAt).length+' unreviewed; memory only':'Import a local activity JSON file or capture selected loaded posts.';
   for(const x of found.slice(0,renderLimit)){
    const card=el('details','',list);card.setAttribute('data-activity-post','1');
    const sum=el('summary','',card);el('strong',x.text.trim().split(/\s+/).slice(0,12).join(' ').slice(0,160)||x.category,sum);
@@ -288,8 +290,8 @@ document.addEventListener('click',e=>{
   }
   more.hidden=found.length<=renderLimit;
  };
- activityClear=()=>{epoch++;records.clear();firstImport=null;renderLimit=30;search.value='';from.value='';to.value='';state.value='';children.value='';categories.value='';file.value='';render()};
- activitySync=()=>{const ok=safe(),expiredNow=firstImport!==null&&Date.now()-firstImport>=Number(expiry.value)*3600000;if((!ok&&(records.size||wasSafe))||expiredNow){activityClear();if(expiredNow)notice.textContent='Activity expired and cleared'}else if(ok!==wasSafe)render();updateControls(ok);wasSafe=ok};
+ activityClear=()=>{epoch++;nativeClear();records.clear();firstImport=null;renderLimit=30;search.value='';from.value='';to.value='';state.value='';children.value='';categories.value='';file.value='';render()};
+ activitySync=()=>{const ok=safe(),expiredNow=firstImport!==null&&Date.now()-firstImport>=Number(expiry.value)*3600000;if((!ok&&(records.size||wasSafe))||expiredNow){activityClear();if(expiredNow)notice.textContent='Activity expired and cleared'}else if(ok!==wasSafe)render();updateControls(ok);nativeSync(ok);wasSafe=ok};
  for(const n of [children,categories,state,from,to,expiry,search])n.addEventListener(n===search?'input':'change',()=>{renderLimit=30;activitySync();render()});
  const acceptRecords=incoming=>{
   if(!safe()||!Array.isArray(incoming)||incoming.length>MAX_RECORDS)throw Error('activity unavailable');
@@ -307,9 +309,176 @@ document.addEventListener('click',e=>{
    date(raw.exportedAt);acceptRecords(raw.records);
   }catch{if(epoch===generation&&safe())notice.textContent='Import rejected: incompatible, conflicting or oversized JSON. Existing activity unchanged'}
  });
- // NATIVE_ADAPTER_HOLD: no native adapter loaded or callable in this userscript.
+ // BEGIN EMBEDDED NATIVE ADAPTER
+// Native adapter source; embedded byte-for-byte in the standalone userscript.
+// Invocation requires explicit trusted preview/capture actions and a verified feed context.
+const createNativeAdapter=({doc,context,normalizeDate,existing,accept})=>{
+ const ROOT='.xds-FeedItemComponent-component.xds-feeds-feedItem-threadRoot.ParentStudentActivity-body-messages-item';
+ const BODY='.xds-FeedItemComponent-contents .feedItemBody .InspectMarkdownField-mdbody';
+ const DATE='.FeedItemComponent-itembody-content-header-details-date[datetime]';
+ const EXCLUDE='script,style,noscript,template,button,input,select,textarea,form,[role="button"],[role="menu"],[role="menuitem"],[hidden],[aria-hidden="true"],[inert],.FeedItemContent-fileWrapper,.xds-attachmentList-file,.xds-feedItemThreader,.FeedItemComponent-postfooter,.xds-feeds-feedItem';
+ const LIMIT_ROOTS=100,LIMIT_SELECTED=20,LIMIT_TEXT=16000,LIMIT_NODES=10000;
+ const fail=()=>{throw Error('Native selection unavailable or ambiguous')};
+ let pending=null;
+ const validId=s=>typeof s==='string'&&/^[1-9][0-9]{0,19}$/.test(s);
+ const contextNow=()=>{
+  const c=context();if(!c||!c.child||typeof c.child.id!=='string'||!c.child.id||typeof c.child.label!=='string'||!c.child.label||typeof c.child.sourceUrl!=='string')return fail();
+  const u=new URL(c.child.sourceUrl);
+  if(u.origin!==doc.location.origin||u.pathname!==doc.location.pathname||u.search||u.hash||!/^\/p\/BaseParentChild\/[0-9]+\/?$/.test(u.pathname))return fail();
+  if(!c.feed?.isConnected||!visible(c.feed))return fail();
+  return {epoch:c.epoch,feed:c.feed,child:{id:c.child.id,label:c.child.label,sourceUrl:u.href}};
+ };
+ const visible=n=>{
+  if(!n?.isConnected)return false;
+  for(let p=n;p;p=p.parentElement){
+   if(p.hidden||p.hasAttribute('inert')||p.getAttribute('aria-hidden')==='true')return false;
+   const cs=doc.defaultView.getComputedStyle(p);
+   if(cs.display==='none'||cs.visibility==='hidden'||cs.visibility==='collapse'||cs.opacity==='0'||cs.contentVisibility==='hidden')return false;
+  }
+  return true;
+ };
+ const owned=(root,selector)=>Array.from(root.querySelectorAll(selector)).filter(n=>n.closest(ROOT)===root&&n.closest('.xds-feeds-feedItem')===root);
+ const metadata=root=>{
+  if(!visible(root)||!root.getClientRects().length||root.parentElement?.closest(ROOT))return null;
+  const nid=root.getAttribute('data-nid'),thread=root.getAttribute('data-thread');
+  if(!validId(nid)||!validId(thread))return null;
+  const dates=[...(root.hasAttribute('datetime')?[root.getAttribute('datetime')]:[]),...owned(root,DATE).filter(visible).map(n=>n.getAttribute('datetime'))];
+  if(!dates.length||dates.length>2)return null;
+  let canonical;try{canonical=dates.map(x=>normalizeDate(x))}catch{return null}
+  if(new Set(canonical).size!==1)return null;
+  const bodies=owned(root,BODY).filter(n=>visible(n)&&n.getClientRects().length);
+  if(bodies.length!==1)return null;
+  return {root,body:bodies[0],nid,thread,id:'native:'+nid+':'+thread,publishedAt:canonical[0]};
+ };
+ const same=(a,b)=>a.feed===b.feed&&a.epoch===b.epoch&&JSON.stringify(a.child)===JSON.stringify(b.child);
+ const scan=ctx=>{
+  const roots=Array.from(ctx.feed.querySelectorAll(ROOT)).filter(n=>!n.parentElement?.closest(ROOT));
+  if(roots.length>LIMIT_ROOTS)return fail();
+  const nids=new Map(),threads=new Map(),pairs=new Set();
+  const seen=(nid,thread)=>{
+   if((nids.has(nid)&&nids.get(nid)!==thread)||(threads.has(thread)&&threads.get(thread)!==nid))return fail();
+   nids.set(nid,thread);threads.set(thread,nid);
+  };
+  for(const x of existing()){
+   if(!x.id.startsWith('native:'))continue;
+   const m=x.id.match(/^native:([1-9][0-9]{0,19}):([1-9][0-9]{0,19})$/);
+   if(!m)return fail();seen(m[1],m[2]);
+  }
+  // Check identity conflicts even when another required field is missing.
+  for(const root of roots){
+   if(!visible(root))continue;
+   const nid=root.getAttribute('data-nid'),thread=root.getAttribute('data-thread');
+   if(!validId(nid)||!validId(thread))continue;
+   seen(nid,thread);const pair=nid+':'+thread;if(pairs.has(pair))return fail();pairs.add(pair);
+  }
+  const entries=roots.map((root,i)=>{const m=metadata(root);return m?{...m,ordinal:i+1}:null}).filter(Boolean);
+  return {entries,skipped:roots.length-entries.length};
+ };
+ const textOf=body=>{
+  let out='',count=0;const blocks=new Set(['P','DIV','LI','UL','OL','BLOCKQUOTE','PRE','H1','H2','H3','H4','H5','H6','TR','TD']);
+  const append=s=>{out+=s;if(out.length>LIMIT_TEXT*2)return fail()};
+  const walk=(n,depth)=>{
+   if(++count>LIMIT_NODES||depth>64)return fail();
+   if(n.nodeType===3){append(n.nodeValue||'');return}
+   if(n.nodeType!==1||!visible(n)||(n!==body&&n.matches(EXCLUDE)))return;
+   if(n.tagName==='BR'){append('\n');return}
+   if(blocks.has(n.tagName)&&n!==body)append('\n');
+   for(const child of n.childNodes)walk(child,depth+1);
+   if(blocks.has(n.tagName)&&n!==body)append('\n');
+  };
+  walk(body,0);
+  const text=out.replace(/\r\n?/g,'\n').replace(/[ \t\f\v]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  if(!text||text.length>LIMIT_TEXT)return fail();
+  return text;
+ };
+ const clear=()=>{pending=null};
+ const preview=()=>{
+  clear();const ctx=contextNow(),found=scan(ctx);
+  pending={ctx,entries:found.entries};
+  return {posts:found.entries.map((x,index)=>({index,ordinal:x.ordinal,publishedAt:x.publishedAt})),skipped:found.skipped};
+ };
+ const capture=indices=>{
+  const prior=pending;clear();
+  if(!prior||!Array.isArray(indices)||!indices.length||indices.length>LIMIT_SELECTED||new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=prior.entries.length))return fail();
+  const ctx=contextNow();
+  if(!same(ctx,prior.ctx))return fail();
+  const now=scan(ctx).entries,byRoot=new Map(now.map(x=>[x.root,x])),capturedAt=new Date().toISOString();
+  const selected=indices.map(i=>{
+   const old=prior.entries[i],current=byRoot.get(old.root);
+   if(!current||current.id!==old.id||current.body!==old.body||current.publishedAt!==old.publishedAt)return fail();
+   return {id:current.id,childRefs:[ctx.child],publishedAt:current.publishedAt,capturedAt,author:'',category:'Activity',text:textOf(current.body),references:[],reviewedAt:null,revision:1};
+  });
+  if(!same(contextNow(),ctx))return fail();
+  accept(selected);return selected.length;
+ };
+ const locate=index=>{
+  if(!pending||!Number.isInteger(index)||index<0||index>=pending.entries.length)return fail();
+  const ctx=contextNow();if(!same(ctx,pending.ctx))return fail();
+  const old=pending.entries[index],current=metadata(old.root);
+  if(!ctx.feed.contains(old.root)||!current||current.id!==old.id||current.body!==old.body||current.publishedAt!==old.publishedAt)return fail();
+  return current.root;
+ };
+ return Object.freeze({preview,capture,clear,locate});
+};
+ // END EMBEDDED NATIVE ADAPTER
+ // Native UI: no automatic post inspection, navigation, or capture.
+ const NATIVE_ROOT='.xds-FeedItemComponent-component.xds-feeds-feedItem-threadRoot.ParentStudentActivity-body-messages-item';
+ const displayed=n=>{if(!n?.isConnected||!n.getClientRects().length)return false;for(let p=n;p;p=p.parentElement){const css=getComputedStyle(p);if(p.hidden||p.hasAttribute('inert')||p.getAttribute('aria-hidden')==='true'||css.display==='none'||css.visibility==='hidden'||css.visibility==='collapse'||css.opacity==='0')return false}return true};
+ const childFeed=()=>{
+  if(!safe()||page()!=='child-activity'||!document.body.classList.contains('body-BaseParentChild'))return null;
+  const m=location.pathname.match(/^\/p\/BaseParentChild\/([1-9][0-9]{0,19})\/?$/);if(!m)return null;
+  const pages=[...document.querySelectorAll('.xdl-root.BaseChild.BaseParentChild')].filter(displayed);if(pages.length!==1)return null;
+  const feeds=[...pages[0].querySelectorAll('.ParentStudentActivity .ParentStudentActivity-body-messages')].filter(displayed);if(feeds.length!==1)return null;
+  return {id:'native-child:'+m[1],path:location.pathname,feed:feeds[0]};
+ };
+ let bound=null,priorFeed=null,lastPath=location.pathname;
+ const instruction=el('p','Confirm the child currently shown. Choose posts by native feed order and date; use Locate to check a post before selecting it.',nativePanel);
+ const childLabelWrap=el('label','Confirm child label',nativePanel),childLabel=el('input','',childLabelWrap);childLabel.type='text';childLabel.maxLength=160;childLabel.autocomplete='off';childLabel.setAttribute('aria-label','Confirm child label');childLabel.placeholder='Child label';
+ const nativeStatus=el('p','',nativePanel);nativeStatus.setAttribute('aria-label','Native capture status');nativeStatus.setAttribute('role','status');
+ const choices=el('div','',nativePanel);choices.className='native-choices';
+ const nativeActions=el('div','',nativePanel);
+ const context=()=>{
+  const f=childFeed(),label=childLabel.value.trim();
+  if(!bound||!f||f.feed!==bound.feed||f.path!==bound.path||f.id!==bound.id||!label||label!==bound.label)return null;
+  return {epoch,feed:f.feed,child:{id:f.id,label,sourceUrl:location.origin+f.path}};
+ };
+ const nativeAdapter=createNativeAdapter({doc:document,context,normalizeDate:date,existing:()=>[...records.values()],accept:acceptRecords});
+ const resetSelection=()=>{nativeAdapter.clear();bound=null;choices.replaceChildren();captureButton.disabled=true};
+ const previewButton=button('Preview loaded posts',()=>{
+  resetSelection();
+  try{
+   const f=childFeed(),label=childLabel.value.trim();if(!f||!label||label.length>160)throw Error('context');
+   if(priorFeed&&priorFeed.path!==f.path&&priorFeed.feed===f.feed&&(!priorFeed.roots.length||priorFeed.roots.some(n=>f.feed.contains(n))))throw Error('stale feed');
+   const roots=[...f.feed.querySelectorAll(NATIVE_ROOT)].filter(n=>!n.parentElement?.closest(NATIVE_ROOT));if(roots.length>100)throw Error('root limit');
+   const known=[...records.values()].flatMap(x=>x.childRefs).find(x=>x.id===f.id);
+   if(known&&(known.label!==label||known.sourceUrl!==location.origin+f.path))throw Error('child conflict');
+   bound={...f,label};priorFeed={path:f.path,feed:f.feed,roots};const p=nativeAdapter.preview();
+   for(const item of p.posts){
+    const row=el('div','',choices);row.className='native-choice';
+    const l=el('label','Post '+item.ordinal+' · '+item.publishedAt.slice(0,16).replace('T',' ')+' UTC',row);
+    const check=el('input','',l);check.type='checkbox';check.value=String(item.index);check.setAttribute('aria-label','Select post '+(item.index+1));
+    check.addEventListener('change',e=>{if(!e.isTrusted)return;const checked=choices.querySelectorAll('input:checked');if(checked.length>20){check.checked=false;nativeStatus.textContent='Select at most 20 posts'}captureButton.disabled=!choices.querySelector('input:checked')});
+    button('Locate post '+item.ordinal,()=>{try{const n=nativeAdapter.locate(item.index);showActivity(false);n.scrollIntoView({block:'center'});n.setAttribute('tabindex','-1');n.focus({preventScroll:true})}catch{resetSelection();nativeStatus.textContent='Preview again: native feed changed'}},row);
+   }
+   nativeStatus.textContent='Eligible '+p.posts.length+'; skipped '+p.skipped;
+  }catch{resetSelection();nativeStatus.textContent='Preview rejected: check child label, feed readiness or selection limits'}
+ },nativeActions);
+ const captureButton=button('Capture selected',()=>{
+  try{const indices=[...choices.querySelectorAll('input:checked')].map(n=>Number(n.value));const n=nativeAdapter.capture(indices);resetSelection();nativeStatus.textContent='Captured '+n}
+  catch{resetSelection();nativeStatus.textContent='Capture rejected: preview again; existing activity unchanged'}
+ },nativeActions);captureButton.disabled=true;
+ button('Cancel selection',()=>{resetSelection();nativeStatus.textContent='Selection cleared'},nativeActions);
+ childLabel.addEventListener('input',()=>{resetSelection();nativeStatus.textContent='Confirm the label, then preview'});
+ nativeClear=()=>{resetSelection();childLabel.value='';priorFeed=null;nativeStatus.textContent='Capture selection cleared';nativePanel.open=false};
+ nativeSync=ok=>{
+  const path=location.pathname;
+  if(path!==lastPath){lastPath=path;resetSelection();childLabel.value='';nativePanel.open=false;nativeStatus.textContent='Native page changed; confirm child and preview again'}
+  const usable=ok&&page()==='child-activity';previewButton.disabled=!usable;childLabel.disabled=!usable;nativePanel.hidden=!usable;
+  if(!usable||bound&&!context()){resetSelection();if(!usable)childLabel.value=''}
+ };
+
  const styles=el('style','',wrap);
- styles.textContent='[data-activity-reader] .activity-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}[data-activity-reader] label{display:grid;gap:2px;font-size:12px;min-width:0}[data-activity-reader] input,[data-activity-reader] select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:5px;border:1px solid #777680;border-radius:8px;background:transparent;color:inherit;font:inherit}[data-activity-reader] details{border:1px solid #777680;border-radius:12px;margin:8px 0;padding:10px;overflow-wrap:anywhere}[data-activity-reader] summary{cursor:pointer;min-height:44px}[data-activity-advanced]>summary{font-weight:600;display:list-item;padding:7px 0;min-height:32px}[data-activity-reader] summary p{font-size:12px}[data-activity-reader] button{overflow-wrap:anywhere;max-width:100%}[data-activity-reader] input:focus-visible,[data-activity-reader] select:focus-visible,[data-activity-reader] summary:focus-visible{outline:3px solid #6680b5;outline-offset:2px}@media(min-width:760px){[data-labs-diagnostics]{width:min(460px,calc(100vw - 24px))}}';
+ styles.textContent='[data-activity-reader] .activity-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}[data-activity-reader] label{display:grid;gap:2px;font-size:12px;min-width:0}[data-activity-reader] input,[data-activity-reader] select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:5px;border:1px solid #777680;border-radius:8px;background:transparent;color:inherit;font:inherit}[data-activity-reader] details{border:1px solid #777680;border-radius:12px;margin:8px 0;padding:10px;overflow-wrap:anywhere}[data-activity-reader] summary{cursor:pointer;min-height:44px}[data-activity-advanced]>summary{font-weight:600;display:list-item;padding:7px 0;min-height:32px}[data-activity-reader] summary p{font-size:12px}[data-activity-native] .native-choices{display:grid;gap:4px;max-height:260px;overflow:auto}[data-activity-native] .native-choice{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #777680}[data-activity-native] .native-choice label{display:flex;align-items:center;flex:1;gap:6px}[data-activity-native] input[type=checkbox]{width:24px;min-width:24px;min-height:32px;accent-color:#465d92}[data-activity-reader] button{overflow-wrap:anywhere;max-width:100%}[data-activity-reader] input:focus-visible,[data-activity-reader] select:focus-visible,[data-activity-reader] summary:focus-visible{outline:3px solid #6680b5;outline-offset:2px}@media(min-width:760px){[data-labs-diagnostics]{width:min(460px,calc(100vw - 24px))}}';
  render();
 }
 

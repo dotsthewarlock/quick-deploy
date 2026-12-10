@@ -4,40 +4,7 @@ from playwright.sync_api import sync_playwright
 P=pathlib.Path(__file__).parent
 src=(P/'edsby-diagnostics.user.js').read_text()
 adapter=(P/'native-adapter.js').read_text()
-marker=' // NATIVE_ADAPTER_HOLD: no native adapter loaded or callable in this userscript.'
-assert src.count(marker)==1 and 'createNativeAdapter' not in src and 'data-nid' not in src
-harness=r"""
-// Hosted test integration only. No part of this harness enters the candidate artifact.
-const fixtureContext=()=>{
- if(!safe()||page()!=='child-activity')return null;
- const path=location.pathname;
- const children={'/p/BaseParentChild/900002':['synthetic-a','Synthetic A'],'/p/BaseParentChild/900099':['synthetic-b','Synthetic B']};
- const child=children[path];return child?{epoch,child:{id:child[0],label:child[1],sourceUrl:location.origin+path}}:null;
-};
-const fixtureAdapter=createNativeAdapter({doc:document,context:fixtureContext,normalizeDate:date,existing:()=>[...records.values()],accept:acceptRecords});
-const fixturePanel=el('section','',wrap);fixturePanel.setAttribute('aria-label','Synthetic adapter harness');
-const fixtureStatus=el('p','',fixturePanel);fixtureStatus.setAttribute('aria-label','Synthetic capture status');
-const fixtureChoices=el('div','',fixturePanel);
-button('Synthetic preview',()=>{
- fixtureChoices.replaceChildren();
- try{
-  const p=fixtureAdapter.preview();
-  for(const item of p.posts){
-   const l=el('label','Post '+(item.index+1)+' '+item.publishedAt,fixtureChoices);
-   const c=el('input','',l);c.type='checkbox';c.value=String(item.index);c.setAttribute('aria-label','Select post '+(item.index+1));
-  }
-  fixtureStatus.textContent='Eligible '+p.posts.length+'; skipped '+p.skipped;
- }catch{fixtureStatus.textContent='Preview rejected'}
-},fixturePanel);
-button('Synthetic capture',()=>{
- try{
-  const indices=[...fixtureChoices.querySelectorAll('input:checked')].map(c=>Number(c.value));
-  const n=fixtureAdapter.capture(indices);fixtureStatus.textContent='Captured '+n;
- }catch{fixtureStatus.textContent='Capture rejected'}
- fixtureChoices.replaceChildren();
-},fixturePanel);
-"""
-composed=src.replace(marker,adapter+'\n'+harness+'\n'+marker)
+assert '// BEGIN EMBEDDED NATIVE ADAPTER\n'+adapter+' // END EMBEDDED NATIVE ADAPTER' in src
 origin='https://publicboard.edsby.com'
 child_a=origin+'/p/BaseParentChild/900002'
 child_b=origin+'/p/BaseParentChild/900099'
@@ -59,7 +26,7 @@ missing=post(106,206,'',body=False)
 bad_id=post('invalid',207,'INVALID_ID_SENTINEL')
 feed_a=first+unselected+invalid_date+conflicting_date+hidden+missing+bad_id
 feed_b=post(101,201,'<p>Shared synthetic <strong>classroom</strong> update</p><p>Second line</p>')+post(108,208,'<p>Second child recent activity</p>',dt=date2,tag='time')
-fixture=lambda feed: f'<!doctype html><html lang="en"><meta charset=utf-8><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main id="feed">{feed}</main></html>'
+fixture=lambda feed: f'<!doctype html><html lang="en"><meta charset=utf-8><body class="body-BaseParentChild"><nav><a id="parent" href="/p/BaseParent/900001">Parent</a><a id="profile" href="/p/Profile/900005">Profile</a><a id="messages" href="/p/Messages/900006">Messages</a></nav><main class="xdl-root BaseChild BaseParentChild"><section class="ParentStudentActivity"><div id="feed" class="ParentStudentActivity-body-messages">{feed}</div></section></main></body></html>'
 with sync_playwright() as p:
  b=p.chromium.launch()
  assert b.version=='159.0.8154.6',b.version
@@ -85,40 +52,49 @@ with sync_playwright() as p:
  def move(url,feed):
   # Synthetic SPA navigation only; no provider requests.
   page.evaluate("""({url,feed})=>{history.pushState(null,'',url);document.querySelector('#feed').innerHTML=feed}""",{'url':url,'feed':feed})
+  page.wait_for_timeout(350)
  def status(expected):
-  page.wait_for_function("(s)=>document.querySelector('[aria-label=\"Synthetic capture status\"]').textContent===s",arg=expected,timeout=4000)
+  page.wait_for_function("(s)=>document.querySelector('[aria-label=\"Native capture status\"]').textContent.startsWith(s)",arg=expected,timeout=4000)
  def preview(expected):
-  click('Synthetic preview');status(expected)
+  capture_panel=panel.locator('[data-activity-native]')
+  if not capture_panel.evaluate('e=>e.open'):capture_panel.locator('summary').click()
+  label=panel.get_by_label('Confirm child label')
+  if not label.input_value():
+   label.fill('Synthetic A' if page.url==child_a else 'Synthetic B')
+  click('Preview loaded posts');status(expected)
  def capture(expected,indices):
   for i in indices:panel.get_by_label('Select post '+str(i),exact=True).check()
-  click('Synthetic capture');status(expected)
+  click('Capture selected');status(expected)
  def read_diag():
   click('Diagnostics')
   d=download('Export JSON')
   click('Diagnostics')
   return d
- # Exact installable bytes do not activate or expose native extraction, even when
- # the native-shaped fixture is present.
+ # Exercise the exact installable candidate in intercepted synthetic documents.
  open_page(child_a,src)
- assert panel.get_by_role('button',name='Synthetic preview').count()==0
  assert panel.get_by_role('button',name='Export activity JSON').is_disabled()
  assert panel.locator('[data-activity-post]').count()==0
  assert 'UNSELECTED_SENTINEL' not in panel.inner_text()
- assert 'Native capture unavailable' in panel.inner_text()
- print('Exact candidate remains native-capture-disabled')
- # The only live wiring is a test-local composition in an intercepted document.
- open_page(child_a,composed)
+ assert not panel.locator('[data-activity-native]').evaluate('e=>e.open')
+ panel.locator('[data-activity-native] summary').click()
+ click('Preview loaded posts');status('Preview rejected')
+ assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled()
+ panel.get_by_label('Confirm child label').fill('Synthetic A')
  page.evaluate("""()=>{
   window.unselectedReads=0;
   const text=document.querySelector('#unselected').firstChild;
   const getter=Object.getOwnPropertyDescriptor(Node.prototype,'nodeValue').get;
   Object.defineProperty(text,'nodeValue',{get(){window.unselectedReads++;return getter.call(this)}});
  }""")
- panel.get_by_role('button',name='Synthetic preview').evaluate('e=>e.click()')
- assert panel.get_by_label('Synthetic capture status').inner_text()==''
+ panel.get_by_role('button',name='Preview loaded posts').evaluate('e=>e.click()')
+ assert panel.get_by_label('Native capture status').inner_text()=='Confirm the label, then preview'
  preview('Eligible 2; skipped 5')
  assert page.evaluate('window.unselectedReads')==0
  assert 'UNSELECTED_SENTINEL' not in panel.inner_text()
+ click('Locate post 1')
+ assert page.evaluate("document.activeElement.getAttribute('data-nid')")=='101'
+ assert page.evaluate('window.unselectedReads')==0
+ click('Activity')
  capture('Captured 1',[1])
  assert page.evaluate('window.unselectedReads')==0
  records=activity();assert len(records)==1
@@ -126,7 +102,7 @@ with sync_playwright() as p:
  assert records[0]['text']==expected,records
  assert records[0]['id']=='native:101:201' and records[0]['publishedAt']=='2026-12-01T10:00:00.000Z'
  assert records[0]['references']==[] and records[0]['author']==''
- assert records[0]['childRefs'][0]['id']=='synthetic-a'
+ assert records[0]['childRefs'][0]['id']=='native-child:900002'
  assert all(x not in json.dumps(records) for x in ['HEADER_SENTINEL','REPLY_SENTINEL','HIDDEN_SENTINEL','ARIA_SENTINEL','CSS_SENTINEL','CONTROL_SENTINEL','ATTACHMENT_SENTINEL','UNSELECTED_SENTINEL','example.invalid'])
  panel.locator('[data-activity-post] summary').click()
  click('Mark reviewed')
@@ -134,17 +110,28 @@ with sync_playwright() as p:
  # No selected body read until a trusted capture; duplicate capture preserves review.
  preview('Eligible 2; skipped 5')
  panel.get_by_label('Select post 1',exact=True).check()
- panel.get_by_role('button',name='Synthetic capture').evaluate('e=>e.click()')
+ panel.get_by_role('button',name='Capture selected').evaluate('e=>e.click()')
  assert len(activity())==1
- click('Synthetic capture');status('Captured 1')
+ click('Capture selected');status('Captured 1')
  assert activity()[0]['reviewedAt']==reviewed
  # Capture from the second child within the same document; shared record merges.
+ # Route changes with old feed nodes still present must fail closed.
+ page.evaluate("(url)=>history.pushState(null,'',url)",child_b)
+ page.wait_for_timeout(350)
+ preview('Preview rejected')
  move(child_b,feed_b);preview('Eligible 2; skipped 0');capture('Captured 2',[1,2])
  records=activity()
  assert len(records)==2 and len(records[0]['childRefs'])==2 and records[0]['reviewedAt']==reviewed
  assert records[1]['id']=='native:108:208' and records[1]['publishedAt']=='2026-12-02T11:00:00.000Z'
  assert records[1]['text']=='Second child recent activity'
  assert 'Second child recent activity' in panel.locator('[data-activity-post]').first.inner_text()
+ pathlib.Path('edsby-visual').mkdir(exist_ok=True)
+ page.screenshot(path='edsby-visual/native-reader-900.png')
+ preview('Eligible 2; skipped 0')
+ page.set_viewport_size({'width':390,'height':700})
+ page.screenshot(path='edsby-visual/native-selection-390.png')
+ click('Cancel selection')
+ page.set_viewport_size({'width':900,'height':850})
  # Same source ID and date, new content: revision and review reset.
  move(child_b,post(101,201,'<p>Edited classroom update</p>')+post(108,208,'<p>Second child recent activity</p>',dt=date2,tag='time'))
  preview('Eligible 2; skipped 0');capture('Captured 1',[1])
@@ -161,10 +148,13 @@ with sync_playwright() as p:
  # Stale selection on route change or replaced DOM is rejected, without reading the new body.
  move(child_b,feed_b);preview('Eligible 2; skipped 0')
  panel.get_by_label('Select post 1',exact=True).check()
- move(child_a,feed_a);click('Synthetic capture');status('Capture rejected');assert activity()==records
+ move(child_a,feed_a)
+ assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled();assert activity()==records
  preview('Eligible 2; skipped 5')
  panel.get_by_label('Select post 1',exact=True).check()
- move(child_a,feed_a);click('Synthetic capture');status('Capture rejected');assert activity()==records
+ move(child_a,feed_a)
+ if not panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled():click('Capture selected');status('Capture rejected')
+ assert activity()==records
  # A bounded batch must not partially commit when selected text is invalid.
  move(child_a,post(301,401,'valid new')+post(302,402,'x'*16001))
  preview('Eligible 2; skipped 0');capture('Capture rejected',[1,2]);assert activity()==records
@@ -173,16 +163,17 @@ with sync_playwright() as p:
  preview('Preview rejected');assert activity()==records
  move(child_a,''.join(post(1000+i,2000+i,'sample') for i in range(21)))
  preview('Eligible 21; skipped 0')
- panel.locator('[aria-label="Synthetic adapter harness"] input[type=checkbox]').evaluate_all('es=>es.forEach(e=>e.checked=true)')
- click('Synthetic capture');status('Capture rejected');assert activity()==records
+ panel.locator('[data-activity-native] input[type=checkbox]').evaluate_all('es=>es.forEach(e=>e.checked=true)')
+ panel.get_by_role('button',name='Capture selected').evaluate('e=>e.disabled=false')
+ click('Capture selected');status('Capture rejected');assert activity()==records
  # Non-child scope and private diagnostic separation.
- move(home,'');preview('Preview rejected')
+ move(home,'');assert panel.locator('[data-activity-native]').is_hidden()
  d=read_diag();assert all(x not in json.dumps(d) for x in ['native:101:201','Edited classroom','Synthetic A','Synthetic B','900099','example.invalid'])
  move(child_a,feed_a);preview('Eligible 2; skipped 5')
  panel.get_by_label('Select post 1',exact=True).check()
  page.evaluate("document.querySelector('#profile').remove()")
  page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===0")
- click('Synthetic capture');status('Capture rejected')
+ assert panel.get_by_role('button',name='Capture selected',include_hidden=True).is_disabled()
  assert panel.get_by_role('button',name='Export activity JSON').is_disabled()
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  page.wait_for_function("document.querySelector('[aria-label=\"Activity status\"]').textContent.includes('Import a local')")
@@ -191,12 +182,12 @@ with sync_playwright() as p:
  click('Purge activity');assert panel.locator('[data-activity-post]').count()==0
  assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode'] or page.evaluate('Object.keys(localStorage)')==[]
  # A full document navigation clears the memory-only model; no silent persistence.
- open_page(child_b,composed)
+ open_page(child_b,src)
  assert panel.locator('[data-activity-post]').count()==0
  assert panel.get_by_role('button',name='Export activity JSON').is_disabled()
  assert not errors,errors
  assert all(t=='document' and u in {child_a,child_b,home} for u,t in requests),requests
  b.close()
-print('N1-N8 synthetic adapter / shared reader integration PASS; live activation remains HOLD')
+print('A1-A8 exact candidate native activation synthetic integration PASS; actual native acceptance pending')
 print('Candidate SHA256',hashlib.sha256(src.encode()).hexdigest())
 print('Adapter SHA256',hashlib.sha256(adapter.encode()).hexdigest())

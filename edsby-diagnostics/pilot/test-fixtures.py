@@ -201,7 +201,7 @@ with sync_playwright() as p:
  assert not reader.is_visible()
  click('Activity')
  assert reader.is_visible() and panel.get_by_label('Compact diagnostic summary').is_visible()
- assert 'Native capture unavailable' in reader.inner_text()
+ assert 'Capture loaded activity' in reader.inner_text()
  first={'id':'sample-post-1','childRefs':[{'id':'child-a','label':'Child A','sourceUrl':child}],'publishedAt':'2026-12-01T10:00:00Z','capturedAt':'2026-12-09T12:00:00Z','author':'Teacher A','category':'Classroom','text':'Synthetic older activity','references':[{'kind':'photo','label':'Sample photo','url':'https://example.invalid/sample.jpg'},{'kind':'form','label':'Unresolved form','url':None}],'reviewedAt':None,'revision':1}
  second={**first,'id':'sample-post-2','childRefs':[{'id':'child-b','label':'Child B','sourceUrl':origin+'/p/BaseParentChild/900099'}],'publishedAt':'2026-12-02T10:00:00Z','text':'Synthetic recent activity','references':[]}
  def import_records(rs):
@@ -314,4 +314,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra} for u,t in requests),requests
  b.close()
-print('v0.2.1 partial import-only activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.2.2 activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
