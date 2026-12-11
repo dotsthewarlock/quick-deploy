@@ -42,7 +42,7 @@ with sync_playwright() as p:
   raw=pathlib.Path(d.value.path()).read_bytes();assert len(raw)<=2097152
   with zipfile.ZipFile(io.BytesIO(raw)) as z:
    assert z.testzip() is None
-   assert set(z.namelist())=={'manifest.json','diagnostics.json','tests.json','discovery.json','anomalies.json','summary.txt'}
+   assert set(z.namelist())=={'manifest.json','diagnostics.json','tests.json','discovery.json','anomalies.json','requests.json','structures.json','summary.txt'}
    for name in z.namelist():
     assert all(x.encode() not in z.read(name) for x in [private,'900002','900099','900001','900005','900006','900007','native:101:1101','/p/','publicboard.edsby.com','QA'])
    return {n:json.loads(z.read(n)) for n in z.namelist() if n.endswith('.json')}
@@ -61,10 +61,49 @@ with sync_playwright() as p:
  click('Skip test');wait_progress('5/12');click('Stop test')
  z=evidence();assert z['manifest.json']['completed']==5
  assert [r['outcome'] for r in z['tests.json']]==['PASS','PASS','PASS','NEEDS_EVIDENCE','SKIPPED']
- assert all(r['elapsedMs']>=2000 for r in z['tests.json'][:4])
+ assert z['tests.json'][0]['elapsedMs']<1000 and z['tests.json'][0]['timing']['settlementMs'] is None
+ assert all('actionToDetectionMs' in r['timing'] for r in z['tests.json'])
  assert len(z['discovery.json'])==5 and len(z['anomalies.json'])==2
  page.screenshot(path='edsby-visual/testing-desktop.png')
  click('Clear test evidence');wait_progress('Idle')
+ # Missing control auto-advances; retry keeps original outcome and uses chosen deadline.
+ open_page();start('Navigation','extended');step_ready('Home')
+ page.evaluate("history.pushState(null,'','/p/BaseParent/900001')")
+ wait_progress('1/8');step_ready('school')
+ wait_progress('2/8')
+ click('Stop test');z=evidence()
+ assert z['tests.json'][1]['outcome']=='CONTROL_NOT_FOUND',z
+ assert 5000<=z['tests.json'][1]['timing']['waitMs']<=6500
+ assert z['requests.json'][0]['test']=='school'
+ testing.get_by_label('Retry observation deadline').select_option('6000')
+ testing.get_by_label('Retry action window').select_option('10000')
+ click('Retry unresolved');step_ready('school')
+ page.evaluate("history.pushState(null,'','/p/School/900008')")
+ wait_progress('Complete');z=evidence()
+ assert z['tests.json'][-1]['attempt']==2 and z['tests.json'][-1]['outcome']=='PASS'
+ assert z['tests.json'][-1]['timing']['deadlineMs']==6000 and z['manifest.json']['retryAttempts']==1
+ # Explicit structure: fixed allowlisted names only; hostile names and values omitted.
+ page.evaluate("""()=>{const x=document.createElement('div');x.className='SYNTHETIC_PRIVATE_TEST_SENTINEL';x.id='SECRET_NODE_823';x.setAttribute('aria-label','SECRET_LABEL_823');x.setAttribute('role','SECRET_ROLE_823');x.setAttribute('data-private','SECRET_ATTR_823');x.textContent='SECRET_TEXT_823';document.querySelector('nav').append(x)}""")
+ assert z['structures.json']==[]
+ testing.get_by_text('Structural evidence',exact=True).click()
+ testing.get_by_label('Structure scope').select_option('navigation');click('Capture structure')
+ z=evidence();assert len(z['structures.json'])==1 and z['structures.json'][0]['nodes']
+ assert all('SECRET_' not in json.dumps(v) for v in z.values())
+ assert any(x['unknownClasses']>0 for x in z['structures.json'][0]['nodes'])
+ # Categorical Timetable and same-route calendar/query changes, no identifiers exported.
+ open_page();start('Navigation','extended')
+ page.evaluate("history.pushState(null,'','/p/BaseParent/900001')")
+ wait_progress('1/8');click('Skip test');wait_progress('2/8');click('Skip test');wait_progress('3/8')
+ page.evaluate("history.pushState(null,'','/p/Calendar/900010')")
+ wait_progress('4/8');step_ready('calendar date')
+ page.evaluate("history.pushState(null,'','/p/Calendar/900010?targetDate=SECRET_CALENDAR_823')")
+ wait_progress('5/8');step_ready('Timetable')
+ page.evaluate("history.pushState(null,'','/p/Timetable/900011')")
+ wait_progress('6/8');click('Stop test');z=evidence()
+ assert z['tests.json'][4]['outcome']=='PARTIAL' and z['tests.json'][5]['outcome']=='PASS'
+ assert z['discovery.json'][4]['before']['context']!=z['discovery.json'][4]['after']['context']
+ assert any(e['page']=='timetable' for e in z['diagnostics.json']['events'])
+ assert all('SECRET_CALENDAR_823' not in json.dumps(v) and '900011' not in json.dumps(v) for v in z.values())
  # Feed growth only after trusted user interaction; expansion ceiling is guidance, not native click interception.
  open_page();page.evaluate("(html)=>document.querySelector('#older').addEventListener('click',()=>document.querySelector('#feed').insertAdjacentHTML('beforeend',html))",post(102))
  start('Feed');step_ready('Show Older Posts')
@@ -106,4 +145,4 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {child,other,home} for u,t in requests),requests
  b.close()
-print('v0.2.5 Testing Lab guided progression, structural evidence, capture instrumentation, budgets and privacy PASS')
+print('v0.2.6 Rapid Discovery timing, retry, structure, route recognition and Testing Lab regression PASS')

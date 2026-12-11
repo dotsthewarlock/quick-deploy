@@ -15,7 +15,7 @@
       "const": 4
     },
     "scriptVersion": {
-      "const": "0.2.5"
+      "const": "0.2.6"
     },
     "droppedEvents": {
       "type": "integer",
@@ -67,6 +67,7 @@
               "district",
               "calendar",
               "search",
+              "timetable",
               "other"
             ]
           },
@@ -100,6 +101,7 @@
                         "district",
                         "calendar",
                         "search",
+                        "timetable",
                         "other"
                       ]
                     }
