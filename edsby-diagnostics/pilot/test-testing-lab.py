@@ -125,13 +125,14 @@ with sync_playwright() as p:
  assert z['tests.json'][2]['metrics']['duplicates']==1 and z['tests.json'][2]['metrics']['records']==1
  # Responsive view, pause/alert and suspension; retained test ZIP cannot include activity.
  open_page();start('Responsive');step_ready('Resize')
- page.set_viewport_size({'width':390,'height':700});wait_progress('1/3')
+ page.set_viewport_size({'width':390,'height':700});wait_progress('2/3');step_ready('reload ends')
  page.evaluate("document.querySelector('main').insertAdjacentHTML('beforeend','<div id=alert role=alert>private alert</div>')")
  wait_progress('Paused: alert');expect(testing.get_by_role('button',name='Done / assess')).to_be_disabled()
- page.evaluate("document.querySelector('#alert').remove()");wait_progress('2/3')
+ page.evaluate("document.querySelector('#alert').remove()");step_ready('reload ends');wait_progress('2/3')
  page.screenshot(path='edsby-visual/testing-mobile.png')
  page.evaluate("document.querySelector('#profile').remove()");wait_progress('Paused: context')
  z=evidence();assert len(z['tests.json'])==2
+ assert [x['outcome'] for x in z['tests.json']]==['PASS','PASS'],z['tests.json']
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  step_ready('reload ends')
  page.evaluate("history.pushState(null,'','/p/BasePublic/')")
