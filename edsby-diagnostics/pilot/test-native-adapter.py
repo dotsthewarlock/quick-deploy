@@ -226,6 +226,6 @@ with sync_playwright() as p:
  assert not errors,errors
  assert all(t=='document' and u in {child_a,child_b,home} for u,t in requests),requests
  b.close()
-print('v0.2.3 selected dashboard initials, existing capture and merge synthetic integration PASS; actual native acceptance pending')
+print('v0.2.4 selected dashboard initials, existing capture and merge synthetic integration PASS; actual native acceptance pending')
 print('Candidate SHA256',hashlib.sha256(src.encode()).hexdigest())
 print('Adapter SHA256',hashlib.sha256(adapter.encode()).hexdigest())

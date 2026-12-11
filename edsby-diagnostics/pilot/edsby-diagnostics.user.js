@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Edsby Diagnostic Companion (Private pilot)
 // @namespace    labs.private.edsby-diagnostics
-// @version      0.2.3
+// @version      0.2.4
 // @description  Local activity reader and guarded categorical diagnostics.
 // @match        https://publicboard.edsby.com/*
 // @noframes
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION='0.2.3', LIMIT=5000, BYTES=2097152, PREF='labs.edsby.pilot.mode';
+const VERSION='0.2.4', LIMIT=5000, BYTES=2097152, SUSPEND_MS=10000, PREF='labs.edsby.pilot.mode';
 if(window.top!==window.self||location.origin!=='https://publicboard.edsby.com')return;
 const ROUTES=Object.freeze({BaseParent:['home','HOME'],BaseParentChild:['child-activity','CHILD'],Place:['place','PLACE'],CourseSafe:['course-safe','SAFE'],Course:['course','COURSE'],Messages:['messages','MSG'],School:['school','SCHOOL'],District:['district','DISTRICT'],Calendar:['calendar','CAL'],Search:['search','SEARCH']});
 const PC=Object.freeze(Object.fromEntries([...Object.values(ROUTES),['other','OTHER'],['auth','AUTH'],['unknown','UNK']]));
@@ -44,7 +44,7 @@ const guards=()=>({body:document.body?.isConnected?'OK':'NO',route:PC[page()],lo
 // Preserve the accepted predicates; expose only fixed categorical results.
 const auth=()=>!document.body?.isConnected||!pages.includes(page())||loginPresent()||!profileOK()||!messagesOK()||(page()!=='home'&&!parentOK());
 if(document.querySelector('[data-labs-diagnostics]'))return;
-const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.3"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
+const SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schemaVersion","scriptVersion","events","droppedEvents","mode","snapshotId"],"properties":{"schemaVersion":{"const":4},"scriptVersion":{"const":"0.2.4"},"droppedEvents":{"type":"integer","minimum":0},"events":{"type":"array","maxItems":5000,"items":{"type":"object","additionalProperties":false,"required":["seq","elapsedMs","type","page","metrics"],"properties":{"seq":{"type":"integer","minimum":1},"elapsedMs":{"type":"integer","minimum":0},"type":{"enum":["mode","transition","timing","error","heartbeat","action","growth","recovery"]},"page":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]},"metrics":{"type":"object"}},"allOf":[{"if":{"properties":{"type":{"const":"transition"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"from":{"enum":["home","child-activity","place","course-safe","course","messages","school","district","calendar","search","other"]}},"required":["from"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"error"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"const":"timing-failure"}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"mode"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"mode":{"enum":["aggressive","normal","off"]}},"required":["mode"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"timing"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"kind":{"enum":["sample","visible","hidden"]},"categoryAgeMs":{"type":"integer","minimum":0,"maximum":1000000}},"required":["kind","categoryAgeMs"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"heartbeat"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"intervalMs":{"type":"integer","minimum":0,"maximum":1000000},"driftMs":{"type":"integer","minimum":0,"maximum":1000000},"elements":{"type":"integer","minimum":0,"maximum":100000},"imageElements":{"type":"integer","minimum":0,"maximum":100000},"documentCandidates":{"type":"integer","minimum":0,"maximum":100000},"olderControl":{"type":"integer","minimum":0,"maximum":1}},"required":["intervalMs","driftMs","elements","imageElements","documentCandidates","olderControl"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"action"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"code":{"enum":["older-posts","native-navigation"]}},"required":["code"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"growth"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"elapsedMs":{"type":"integer","minimum":0,"maximum":10000},"before":{"type":"integer","minimum":0,"maximum":100000},"after":{"type":"integer","minimum":0,"maximum":100000},"imageBefore":{"type":"integer","minimum":0,"maximum":100000},"imageAfter":{"type":"integer","minimum":0,"maximum":100000},"result":{"enum":["settled","unchanged","timeout"]}},"required":["elapsedMs","before","after","imageBefore","imageAfter","result"],"additionalProperties":false}}}},{"if":{"properties":{"type":{"const":"recovery"}}},"then":{"properties":{"metrics":{"type":"object","properties":{"durationMs":{"type":"integer","minimum":0,"maximum":1000000},"guardMask":{"type":"integer","minimum":0,"maximum":63},"bufferCleared":{"type":"integer","minimum":0,"maximum":1}},"required":["durationMs","guardMask","bufferCleared"],"additionalProperties":false}}}}]}},"mode":{"enum":["aggressive","normal","off"]},"snapshotId":{"type":"string","pattern":"^snapshot-[0-9]+$"}}};
 const int=(v,max=1000000)=>Math.max(0,Math.min(max,Math.floor(Number.isFinite(v)?v:0)));
 
 const host=document.createElement('aside');host.setAttribute('data-labs-diagnostics','1');
@@ -53,7 +53,7 @@ host.append(css);
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
 const bootAt=performance.now();
 let startupChecks=0;
-const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:2,guards:guards(),startupChecks,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:reason==='AUTH_WAIT'?'WAIT':(['UNKNOWN','SUSPENDED','STARTUP','STARTUP_TIMEOUT','LOCKED'].includes(reason)?'UNKNOWN':'CONTEXT_ONLY'),reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
+const readiness=(reason,recording=false,count=0,lastEventAgeMs=null)=>({schemaVersion:2,guards:guards(),startupChecks,scriptVersion:VERSION,boot:'OK',scope:'PRIVATE',permission:'USER_ATTESTED',auth:['AUTH_WAIT','AUTH_LOCKED'].includes(reason)?'WAIT':(['UNKNOWN','SUSPENDED','SUSPENSION_EXPIRED','VERIFYING','STARTUP','STARTUP_TIMEOUT','LOCKED'].includes(reason)?'UNKNOWN':'CONTEXT_ONLY'),reason,recording:recording?'ON':'OFF',eventCount:count,lastEventAgeMs,heartbeatMs:int(performance.now()-bootAt,Number.MAX_SAFE_INTEGER)});
 const readyText=r=>'BOOT '+r.boot+' | SCOPE '+r.scope+' | LIVE '+r.permission+' | AUTH '+r.auth+' | REC '+r.recording+' | '+r.reason+' | N='+r.eventCount+' | LAST='+ (r.lastEventAgeMs===null?'NONE':r.lastEventAgeMs+'ms')+' | HB='+r.heartbeatMs+'ms'+' | '+Object.entries(r.guards).map(([k,v])=>k.toUpperCase()+'='+v).join(' ')+' | CHECKS='+r.startupChecks;
 const save=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 const readinessActions=(parent,get,feedback)=>{
@@ -61,16 +61,18 @@ const readinessActions=(parent,get,feedback)=>{
  action('Copy readiness',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(get()));feedback.textContent='Readiness copied'}catch{feedback.textContent='Use readiness JSON instead'}});
  action('Readiness JSON',()=>save(new Blob([JSON.stringify(get())],{type:'application/json'}),'edsby-readiness-v2.json'));
 };
-const unsafeReason=()=>page()==='auth'||loginPresent()?'AUTH_WAIT':'UNKNOWN';
+const explicitAuth=()=>page()==='auth'||loginPresent();
 // One stable panel and one document-local lifecycle. No content persistence.
 let consented=true,mode='aggressive';try{const stored=localStorage.getItem(PREF);if(modes.includes(stored))mode=stored}catch{}
 let events=[],dropped=0,seq=0,rev=0,size=2,origin=performance.now(),lastPage=page(),pageAt=origin,paintTimer=0,locked=false;
 let heartbeat=0,lastPoll=0,suspendedAt=null,started=false,terminal=false,expired=false;
+let loginWait=false,verifyAt=null,verifyPath=null;
 let gapMask=0,guardTransitions=0,lastBeat=0,drift=0,lastCounts=null,pending=null,lastObservation='NONE',lastGuardMask=null;
 let activityClear=()=>{},activitySync=()=>{};
 const guardMask=()=>{const g=guards();return (g.body==='NO'?1:0)|(!pages.includes(page())?2:0)|(g.login==='YES'?4:0)|(g.profile==='NO'?8:0)|(g.messages==='NO'?16:0)|(g.parent==='NO'?32:0)};
 const listeners=new AbortController();
-const currentReadiness=()=>readiness(terminal?'AUTH_WAIT':auth()?(started?'SUSPENDED':expired?'STARTUP_TIMEOUT':'STARTUP'):mode==='off'?'MODE_OFF':'RECORDING',active(),events.length,events.length?int(performance.now()-origin-events[events.length-1].elapsedMs,Number.MAX_SAFE_INTEGER):null);
+const currentReason=()=>terminal?'AUTH_LOCKED':explicitAuth()?'AUTH_WAIT':started&&(auth()||suspendedAt!==null)?(expired?'SUSPENSION_EXPIRED':'SUSPENDED'):!started?(loginWait&&!auth()?'VERIFYING':expired?'STARTUP_TIMEOUT':'STARTUP'):mode==='off'?'MODE_OFF':'RECORDING';
+const currentReadiness=()=>readiness(currentReason(),active(),events.length,events.length?int(performance.now()-origin-events[events.length-1].elapsedMs,Number.MAX_SAFE_INTEGER):null);
 
 const header=el('header','',host);header.setAttribute('data-labs-companion-header','1');
 el('h2','Edsby Companion',header);
@@ -88,7 +90,12 @@ const readyStatus=el('p','',panel);readyStatus.setAttribute('aria-label','Diagno
 const pre=el('pre','',panel);pre.setAttribute('aria-label','Recent sanitized diagnostics');pre.tabIndex=0;
 const controls=el('div','',panel);const feedback=el('p','',panel);feedback.setAttribute('role','status');
 const button=(label,fn,parent=controls)=>{const b=el('button',label,parent);b.type='button';b.addEventListener('click',e=>{if(e.isTrusted)fn(e)});return b};
-const active=()=>consented&&!locked&&!terminal&&!auth()&&mode!=='off'&&suspendedAt===null;
+const active=()=>consented&&started&&!locked&&!terminal&&!auth()&&mode!=='off'&&suspendedAt===null;
+// Diagnostic exports never grant activity access or authorize new observation.
+const canExport=()=>started&&!locked&&!terminal&&!explicitAuth()&&(
+ (suspendedAt===null&&!auth())||
+ (suspendedAt!==null&&!expired&&events.length>0&&performance.now()-suspendedAt<SUSPEND_MS)
+);
 const snapshotId=()=> 'snapshot-'+rev;
 const MC=Object.freeze({aggressive:'AGG',normal:'NRM',off:'OFF'});
 const line=e=>{const m=e.metrics,p=PC[e.page];let code,detail='';switch(e.type){
@@ -104,9 +111,9 @@ default:return '';
 }return e.seq+' '+code+' '+p+' T='+e.elapsedMs+(detail?' '+detail:'')};
 const report=(list=events)=>'EDSBY_DIAGNOSTICS_BEGIN\nV='+VERSION+' MODE='+MC[mode]+' '+snapshotId()+' N='+events.length+' DROP='+dropped+'\n'+list.map(line).join('\n')+'\nEDSBY_DIAGNOSTICS_END';
 const recent=()=>{let list=events.slice(-100),s=report(list);while(s.length>12288&&list.length){list.shift();s=report(list)}return s};
-const paint=()=>{if(locked)return;status.textContent=mode+' | '+page()+' | '+(terminal?'AUTH LOCK':auth()?'Suspended':mode==='off'?'Off':'Ready')+' | '+events.length+' events | '+dropped+' dropped';pre.textContent=recent();for(const m of modes){buttons[m].setAttribute('aria-pressed',String(m===mode));buttons[m].disabled=terminal}snap.disabled=!active();for(const b of controls.querySelectorAll('button'))if(['Copy JSON','Export JSON','Export ZIP'].includes(b.textContent))b.disabled=terminal||auth();paintReadiness();activitySync();};
+const paint=()=>{if(locked)return;status.textContent=mode+' | '+page()+' | '+(currentReason()==='RECORDING'?'Ready':currentReason()==='MODE_OFF'?'Off':currentReason())+' | '+events.length+' events | '+dropped+' dropped';pre.textContent=recent();for(const m of modes){buttons[m].setAttribute('aria-pressed',String(m===mode));buttons[m].disabled=terminal}snap.disabled=!active();for(const b of controls.querySelectorAll('button'))if(['Copy JSON','Export JSON','Export ZIP'].includes(b.textContent))b.disabled=!canExport();paintReadiness();activitySync();};
 const paintReadiness=()=>{if(locked)return;const r=currentReadiness();readyStatus.textContent=readyText(r);
-const c=active()?lastCounts:null;compact.textContent='EDSBY_COMPACT_BEGIN\nV='+VERSION+' MODE='+MC[mode]+' '+r.reason+' ROUTE='+r.guards.route+' REC='+r.recording+' N='+events.length+' DROP='+dropped+'\nGUARDS='+guardMask()+' CHG='+guardTransitions+' GAP_MS='+(suspendedAt===null?0:int(performance.now()-suspendedAt))+' LAST='+lastObservation+'\nEL='+(c?.elements??'NA')+' IMG='+(c?.imageElements??'NA')+' DOC='+(c?.documentCandidates??'NA')+' OLDER='+(c?.olderControl??'NA')+'\nEDSBY_COMPACT_END';};
+const c=active()?lastCounts:null;compact.textContent='EDSBY_COMPACT_BEGIN\nV='+VERSION+' MODE='+MC[mode]+' '+r.reason+' ROUTE='+r.guards.route+' REC='+r.recording+' N='+events.length+' DROP='+dropped+' DX='+(canExport()?(suspendedAt===null?'READY':'RETAINED'):'BLOCKED')+'\nGUARDS='+guardMask()+' CHG='+guardTransitions+' GAP_MS='+(suspendedAt===null?0:int(performance.now()-suspendedAt))+' LAST='+lastObservation+'\nEL='+(c?.elements??'NA')+' IMG='+(c?.imageElements??'NA')+' DOC='+(c?.documentCandidates??'NA')+' OLDER='+(c?.olderControl??'NA')+'\nEDSBY_COMPACT_END';};
 const queuePaint=()=>{if(!paintTimer)paintTimer=setTimeout(()=>{paintTimer=0;paint()},120)};
 const add=(type,metrics={})=>{
 if(!active())return;
@@ -130,15 +137,33 @@ const clearBuffer=()=>{pending=null;lastCounts=null;lastObservation='NONE';lastB
 const lock=(exiting=false)=>{if(locked)return;activityClear();clearBuffer();gapMask=0;guardTransitions=0;lastGuardMask=null;if(exiting){locked=true;listeners.abort();clearInterval(heartbeat);clearTimeout(paintTimer);host.remove();return}terminal=true;suspendedAt=null;paint()};
 const reconcile=()=>{
  if(locked||terminal)return false;
- if(page()==='auth'||loginPresent()){lock();return false}
- const now=performance.now(),mask=guardMask();
+ const now=performance.now();
+ if(explicitAuth()){
+  if(started){lock();return false}
+  if(!loginWait){loginWait=true;activityClear();clearBuffer();gapMask=0;guardTransitions=0;lastGuardMask=null}
+  verifyAt=null;verifyPath=null;suspendedAt=null;expired=false;
+  if(startupChecks<21)startupChecks++;
+  return false
+ }
+ // Enforce the deadline even when context returns before the next polling tick.
+ if(suspendedAt!==null&&!expired&&now-suspendedAt>=SUSPEND_MS){clearBuffer();expired=true}
+ const mask=guardMask();
  if(mask!==lastGuardMask){if(mode!=='off'&&lastGuardMask!==null)guardTransitions++;lastGuardMask=mask}
  if(auth()){
+  verifyAt=null;verifyPath=null;
   pending=null;lastCounts=null;lastObservation='NONE';if(mode!=='off')gapMask|=mask;
   if(suspendedAt===null)suspendedAt=now;
   if(!started&&startupChecks<21)startupChecks++;
-  if(now-suspendedAt>=10000){if(!expired)clearBuffer();expired=true}
+  if(now-suspendedAt>=SUSPEND_MS&&!expired){clearBuffer();expired=true}
   return false
+ }
+ // Initial login recovery requires two valid observations at least 250 ms apart
+ // on the same route. Missing guards or login controls reset verification.
+ if(!started&&loginWait){
+  const path=location.pathname;
+  if(verifyAt===null||verifyPath!==path){verifyAt=now;verifyPath=path;return false}
+  if(now-verifyAt<250)return false;
+  loginWait=false;verifyAt=null;verifyPath=null;
  }
  const resumed=suspendedAt!==null||!started,gap=suspendedAt===null?0:now-suspendedAt,wasExpired=expired;
  suspendedAt=null;expired=false;
@@ -155,7 +180,7 @@ button('Recheck readiness',()=>{reconcile();paint()},group);
 const snap=button('Snapshot',()=>{structure(true);paint()});
 button('Clear',()=>{clearBuffer();feedback.textContent='Logs cleared';paint()});
 const payload=()=>JSON.stringify({schemaVersion:4,scriptVersion:VERSION,mode,snapshotId:snapshotId(),events,droppedEvents:dropped});
-const allowed=()=>{if(!reconcile()){paint();return false}if(active())structure();return true};
+const allowed=()=>{const valid=reconcile();if(!valid)paint();if(!canExport())return false;if(valid&&active())structure();return true};
 const copy=button('Copy JSON',async()=>{if(!allowed())return;const data=payload();try{await navigator.clipboard.writeText(data);feedback.textContent='Copied '+JSON.parse(data).snapshotId}catch{feedback.textContent='Clipboard unavailable; use JSON or ZIP export'}});
 copy.className='primary';
 button('Export JSON',()=>{if(allowed())save(new Blob([payload()],{type:'application/json'}),'edsby-diagnostics-v4.json')});
@@ -165,7 +190,7 @@ const zip=files=>{const enc=new TextEncoder(),parts=[],central=[];let offset=0,c
 for(const [name,text] of Object.entries(files)){const n=enc.encode(name),d=enc.encode(text),crc=crc32(d),l=header(30),c=header(46);l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,0x800);l.u16(12,33);l.u32(14,crc);l.u32(18,d.length);l.u32(22,d.length);l.u16(26,n.length);c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(14,33);c.u32(16,crc);c.u32(20,d.length);c.u32(24,d.length);c.u16(28,n.length);c.u32(42,offset);parts.push(l.a,n,d);central.push(c.a,n);offset+=30+n.length+d.length;centralSize+=46+n.length}
 const end=header(22),n=Object.keys(files).length;end.u32(0,0x06054b50);end.u16(8,n);end.u16(10,n);end.u32(12,centralSize);end.u32(16,offset);return new Blob([...parts,...central,end.a],{type:'application/zip'})};
 button('Export ZIP',()=>{if(!allowed())return;const data=payload();save(zip({'diagnostics.json':data,'summary.txt':recent(),'environment.json':JSON.stringify({scriptVersion:VERSION,snapshotId:snapshotId(),environment:'private-pilot',viewportWidth:int(innerWidth,10000),viewportHeight:int(innerHeight,10000)}),'schema.json':JSON.stringify(SCHEMA,null,2)}),'edsby-diagnostics-v4.zip')});
-readinessActions(controls,()=>{reconcile();return currentReadiness()},feedback);
+readinessActions(controls,()=>{reconcile();paint();return currentReadiness()},feedback);
 const showActivity=show=>{activityPanel.hidden=!show;activityLauncher.setAttribute('aria-expanded',String(show));scrollBody.scrollTop=0};
 launcher.addEventListener('click',e=>{if(!e.isTrusted)return;panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));showActivity(panel.hidden)});
 activityLauncher.addEventListener('click',e=>{if(!e.isTrusted)return;showActivity(activityPanel.hidden);if(!activityPanel.hidden){panel.hidden=true;launcher.setAttribute('aria-expanded','false')}});
@@ -240,7 +265,7 @@ document.addEventListener('click',e=>{
  };
  let records=new Map(),firstImport=null,epoch=0,renderLimit=30,wasSafe=false;
  let nativeClear=()=>{},nativeSync=()=>{};
- const safe=()=>!locked&&!terminal&&!auth()&&suspendedAt===null;
+ const safe=()=>started&&!locked&&!terminal&&!auth()&&suspendedAt===null;
  const wrap=el('section','',activityPanel);wrap.setAttribute('data-activity-reader','1');
  el('h2','Recent activity',wrap);
  el('p','Selected native activity and local JSON. Text only; manual navigation.',wrap);

@@ -49,21 +49,41 @@ with sync_playwright() as p:
  def ready():return json.loads(download('Readiness JSON'))
  def wait_recording():
   page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=ON')",timeout=4000)
+ def wait_reason(reason):
+  page.wait_for_function("""reason=>document.querySelector('[aria-label="Compact diagnostic summary"]').textContent.includes(' '+reason+' ROUTE=')""",arg=reason,timeout=4000)
  def blocked(reason):
-  # Observe the actual polled guard transition before asserting exported readiness.
+  wait_reason(reason)
   expect(panel.get_by_role('button',name='Export JSON',exact=True)).to_be_disabled(timeout=4000)
   r=ready()
   assert r['reason']==reason and r['recording']=='OFF',r
   assert panel.get_by_role('button',name='Export JSON',exact=True).is_disabled()
   assert all(x not in json.dumps(r) for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
+ def suspended():
+  wait_reason('SUSPENDED')
+  r=ready()
+  assert r['reason']=='SUSPENDED' and r['recording']=='OFF' and r['eventCount']>0,r
+  for name in ['Copy JSON','Export JSON','Export ZIP']:
+   expect(panel.get_by_role('button',name=name,exact=True)).to_be_enabled(timeout=4000)
+  expect(panel.get_by_role('button',name='Snapshot',exact=True)).to_be_disabled(timeout=4000)
  open_fixture(login);blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ pathlib.Path('edsby-visual').mkdir(exist_ok=True)
+ page.set_viewport_size({'width':1280,'height':900})
+ page.screenshot(path='edsby-visual/lifecycle-login-1280.png')
+ # Desktop SPA login: incomplete context cannot activate before all guards return.
+ page.evaluate("""()=>{history.pushState(null,'','/p/BaseParent/900001');document.querySelector('input[type=password]').remove();document.querySelector('#profile').remove()}""")
+ blocked('STARTUP')
+ page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
+ wait_recording()
+ assert ready()['reason']=='RECORDING' and export()['events'][0]['page']=='home'
+ assert all(e['page']=='home' for e in export()['events'])
+ page.set_viewport_size({'width':390,'height':700})
  open_fixture(unknown);blocked('STARTUP')
  open_fixture(auth_extra);blocked('AUTH_WAIT')
  for url,kind in extra.items():
   open_fixture(url);assert ready()['recording']=='ON' and export()['events'][-1]['page']==kind
   page.evaluate("document.querySelector('#parent').remove()")
   page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
-  blocked('SUSPENDED')
+  suspended()
  open_fixture(child,"document.querySelector('#profile').remove()")
  blocked('STARTUP')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
@@ -75,16 +95,25 @@ with sync_playwright() as p:
   page.evaluate('(p)=>history.pushState(null,"",p)',path)
   page.wait_for_function("kind=>[...document.querySelectorAll('[data-labs-diagnostics] [role=status]')].some(n=>n.textContent.startsWith('aggressive | '+kind+' | Ready |'))",arg=kind,timeout=4000)
   assert export()['events'][-1]['page']==kind
- before=export()['events']
+ retained=export();before=retained['events']
  page.evaluate("document.querySelector('#profile').remove()")
- blocked('SUSPENDED')
- assert ready()['eventCount']==len(before)
+ suspended()
+ # A valid heartbeat immediately before guard loss is permitted; no events
+ # may be appended after the observed suspension.
+ retained=export()
+ assert retained['events'][:len(before)]==before
+ assert ready()['eventCount']==len(retained['events'])
+ click('Copy JSON');assert json.loads(page.evaluate('navigator.clipboard.readText()'))==retained
+ with zipfile.ZipFile(io.BytesIO(download('Export ZIP'))) as z:
+  assert json.loads(z.read('diagnostics.json'))==retained and json.loads(z.read('schema.json'))==schema
+  assert all(x.encode() not in z.read(name) for name in z.namelist() for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
+ page.screenshot(path='edsby-visual/lifecycle-suspended-390.png')
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  wait_recording()
- assert ready()['recording']=='ON' and export()['events'][:len(before)]==before
- # Unknown in-page route retains short buffer; no recording or export until recovery.
+ assert ready()['recording']=='ON' and export()['events'][:len(retained['events'])]==retained['events']
+ # Unknown in-page route retains short sanitized buffer; no recording until recovery.
  page.evaluate('history.pushState(null,"","/outside/900004")')
- blocked('SUSPENDED')
+ suspended()
  n=ready()['eventCount'];page.wait_for_timeout(600);assert ready()['eventCount']==n
  page.evaluate('history.pushState(null,"","/p/BaseParent/900001")')
  wait_recording();assert ready()['recording']=='ON'
@@ -93,13 +122,20 @@ with sync_playwright() as p:
  open_fixture(child,mobile)
  assert ready()['recording']=='ON'
  page.evaluate("document.querySelector('.UserSidebar-wrap-controls').remove()")
- blocked('SUSPENDED')
+ suspended()
  open_fixture(child,mobile.replace('xds-controls-sidebar-wrap-controls-logout" role="button"','xds-controls-sidebar-wrap-controls-profile" role="link" aria-label="Profile"'))
  assert ready()['recording']=='ON'
  # Child-only mobile Home variant: no parent anchor; native Home and Messages
  # must share a bar and the existing native account corroboration must survive.
  mobile_home=mobile.replace('<div class="MasterMobileControls-messages"', '<div class="MasterMobileControls-home" role="navigation" aria-label="Home"></div><div class="MasterMobileControls-messages"')
  no_parent=";document.querySelector('#parent').remove()"
+ # Mobile SPA login, using the accepted native child-only navigation variant.
+ open_fixture(login);blocked('AUTH_WAIT')
+ page.evaluate("""()=>{history.pushState(null,'','/p/BaseParentChild/900002');document.querySelector('input[type=password]').remove()}""")
+ page.evaluate(mobile_home+no_parent)
+ wait_recording()
+ assert ready()['recording']=='ON' and ready()['guards']['parent']=='OK'
+ assert all(e['page']=='child-activity' for e in export()['events'])
  open_fixture(child,mobile_home+no_parent)
  assert ready()['recording']=='ON' and ready()['guards']['parent']=='OK'
  assert export()['events']
@@ -109,21 +145,21 @@ with sync_playwright() as p:
  open_fixture(child,mobile_home+no_parent)
  page.evaluate("document.querySelector('.MasterMobileControls-home').remove()")
  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
- blocked('SUSPENDED')
+ suspended()
  page.evaluate("document.querySelector('.xds-MasterMobileControls-tabBar').insertAdjacentHTML('afterbegin','<div class=MasterMobileControls-home role=navigation aria-label=Home></div>')")
  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=ON')",timeout=4000)
  assert any(e['type']=='recovery' and e['metrics']['guardMask']&32 for e in export()['events'])
  page.evaluate("document.querySelector('.UserSidebar-wrap-controls').remove()")
  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
- blocked('SUSPENDED')
+ suspended()
  open_fixture(child,mobile_home+no_parent)
  page.evaluate("document.querySelector('.MasterMobileControls-messages').remove()")
  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('SUSPENDED')",timeout=4000)
- blocked('SUSPENDED')
+ suspended()
  open_fixture(child,mobile_home+no_parent)
  page.evaluate('document.body.append(Object.assign(document.createElement("input"),{type:"password"}))')
- page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('AUTH_WAIT')",timeout=4000)
- blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('AUTH_LOCKED')",timeout=4000)
+ blocked('AUTH_LOCKED');assert ready()['eventCount']==0
  # Other routes keep the exact existing parent-anchor requirement.
  for url in [place,course,safe,messages]:
   open_fixture(url,mobile_home+no_parent);blocked('STARTUP');assert ready()['guards']['parent']=='NO'
@@ -137,6 +173,14 @@ with sync_playwright() as p:
  page.reload();page.add_script_tag(content=src);click('Diagnostics')
  assert ready()['reason']=='MODE_OFF' and export()['events']==[]
  assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode']
+ # Even an established session in Off mode must terminal-lock on explicit logout.
+ page.evaluate("history.pushState(null,'','/p/BasePublic/')")
+ blocked('AUTH_LOCKED')
+ page.evaluate("history.pushState(null,'','/p/BaseParentChild/900002')")
+ blocked('AUTH_LOCKED')
+ assert ready()['eventCount']==0
+ open_fixture(child)
+ assert ready()['reason']=='MODE_OFF'
  click('Normal');assert ready()['recording']=='ON'
  click('Aggressive');data=export()
  click('Copy JSON');assert json.loads(page.evaluate('navigator.clipboard.readText()'))==data
@@ -146,15 +190,16 @@ with sync_playwright() as p:
   assert all(x.encode() not in z.read(name) for name in z.namelist() for x in [secret,'900001','900002','900003','900005','900006','/p/','publicboard.edsby.com'])
  # Actual login signal clears and locks even after controls return.
  page.evaluate('document.body.append(Object.assign(document.createElement("input"),{type:"password"}))')
- blocked('AUTH_WAIT');assert ready()['eventCount']==0
+ blocked('AUTH_LOCKED');assert ready()['eventCount']==0
+ page.screenshot(path='edsby-visual/lifecycle-locked-390.png')
  page.evaluate('document.querySelector("input[type=password]").remove()')
- page.wait_for_timeout(600);blocked('AUTH_WAIT')
+ blocked('AUTH_LOCKED')
  # Persistent uncertainty clears old buffer; valid context can begin a fresh sequence.
  open_fixture(home)
  page.evaluate("document.querySelector('#profile').remove()")
- blocked('SUSPENDED')
+ suspended()
  page.wait_for_function("document.querySelector('[aria-label=\"Compact diagnostic summary\"]').textContent.includes('REC=OFF N=0 ')",timeout=12000)
- assert ready()['eventCount']==0
+ blocked('SUSPENSION_EXPIRED');assert ready()['eventCount']==0
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  wait_recording();assert ready()['recording']=='ON'
  # Additional route categories retain all existing corroborating guards.
@@ -162,7 +207,7 @@ with sync_playwright() as p:
   open_fixture(url)
   assert ready()['recording']=='ON' and export()['events'][-1]['page']==kind
   page.evaluate("document.querySelector('#parent').remove()")
-  blocked('SUSPENDED')
+  suspended()
  # Compact view, real user click, structural-only growth and heartbeat.
  open_fixture(child,"document.querySelector('main').insertAdjacentHTML('beforeend','<button id=older aria-label=\"Show Older Posts\">Older</button><a href=/synthetic.pdf>Document</a>')")
  page.locator('#older').evaluate("e=>e.addEventListener('click',()=>setTimeout(()=>{for(let i=0;i<3;i++)document.querySelector('main').append(document.createElement('img'))},100))")
@@ -192,7 +237,7 @@ with sync_playwright() as p:
  click('Off');d=export();page.locator('#older').click();page.wait_for_timeout(5500);assert export()==d
  click('Aggressive')
  page.evaluate("document.querySelector('#profile').remove()")
- blocked('SUSPENDED')
+ suspended()
  page.evaluate("document.querySelector('nav').insertAdjacentHTML('beforeend','<a id=profile href=/p/Profile/900005>Profile</a>')")
  wait_recording()
  assert any(e['type']=='recovery' and e['metrics']['guardMask']&8 for e in export()['events'])
@@ -318,7 +363,17 @@ with sync_playwright() as p:
  page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===0")
  assert reader.get_by_role('button',name='Export activity JSON').is_disabled()
  assert page.evaluate('Object.keys(localStorage)')==['labs.edsby.pilot.mode']
+ # Explicit auth loss purges actual imported activity as well as diagnostics.
+ import_records(activity['records']);page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===2")
+ page.evaluate("history.pushState(null,'','/p/BasePublic/')")
+ page.wait_for_function("document.querySelectorAll('[data-activity-post]').length===0")
+ assert reader.get_by_role('button',name='Export activity JSON').is_disabled()
+ click('Diagnostics');blocked('AUTH_LOCKED')
+ page.evaluate("history.pushState(null,'','/p/BaseParentChild/900002')")
+ blocked('AUTH_LOCKED')
+ assert ready()['eventCount']==0
+ assert panel.get_by_role('button',name='Import JSON',include_hidden=True,exact=True).is_disabled()
  assert not errors,errors
  assert all(t=='document' and u in {home,child,place,login,unknown,course,safe,messages,auth_extra,*extra} for u,t in requests),requests
  b.close()
-print('v0.2.3 activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
+print('v0.2.4 activity reader and guarded diagnostics PASS; SHA256',hashlib.sha256(src.encode()).hexdigest())
