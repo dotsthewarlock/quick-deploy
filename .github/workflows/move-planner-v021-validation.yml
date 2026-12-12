@@ -1,0 +1,57 @@
+name: Move Planner v0.2.1 hosted acceptance
+on:
+  push:
+    branches: [move-planner-v021-validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact scope and cheap model preflight
+        run: |
+          test "$(git rev-parse HEAD^)" = "20e108d1fa766a2f78b683f4156bca308af2853e"
+          git diff --exit-code HEAD^ HEAD -- index.html move-planner/
+          git diff --exit-code 8b1bc4f0d6de9800ccd3c4e62fb27859d22f5c0b HEAD^ -- move-planner/model.js move-planner/store.js
+          test "$(git diff --name-only 8b1bc4f0d6de9800ccd3c4e62fb27859d22f5c0b HEAD^ | wc -l)" = 8
+          for f in move-planner/*.js; do node --input-type=module --check < "$f"; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {starter,validate,gate,budget,changeStatus,parseImport} from './move-planner/model.js';
+          let w=validate(starter());assert.equal(budget(w).transport,135);assert.equal(gate(w).ready,false);
+          assert.throws(()=>changeStatus(w,'pack','done'));
+          for(const id of ['setup','pack','empty','cabinet'])w=changeStatus(w,id,'done');
+          assert(gate(w).ready);w=changeStatus(w,'setup','todo');assert(!gate(w).ready);
+          assert.deepEqual(parseImport(JSON.stringify(w)),w);assert.throws(()=>parseImport('{'));
+          console.log('PASS core model and syntax');
+          JS
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Cheap validation harness syntax
+        run: python -m py_compile .github/validation/move-planner-v021.py
+      - name: Pinned browser provisioning
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if ! (timeout 90s python -m playwright install --only-shell chromium && timeout 15s python -c "$probe"); then
+            timeout 120s python -m playwright install --with-deps chromium
+            timeout 15s python -c "$probe"
+          fi
+      - name: Hosted matched visual and interaction acceptance
+        run: python .github/validation/move-planner-v021.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: move-planner-v021-visuals
+          path: /tmp/move-v021
+          if-no-files-found: ignore
