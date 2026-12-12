@@ -1,6 +1,6 @@
 // Native anchors own history; only explicit navigation opts into smooth scrolling.
 export function initNavigation(){
- const links=[...document.querySelectorAll(".nav a,.settings-link")],sections=links.map(a=>document.querySelector(a.getAttribute("href"))),html=document.documentElement;
+ const links=[...document.querySelectorAll(".nav a,.settings-link")],sections=[...document.querySelectorAll("main section")].filter(s=>links.some(a=>a.hash==="#"+s.id)),html=document.documentElement;
  let pending=false,target=null,timer;
  function active(id){for(const a of links){if(a.hash==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")}}
  function update(){pending=false;if(target){active(target.id);return}const threshold=document.querySelector(".top").getBoundingClientRect().bottom+Math.min(120,innerHeight*.18);let current=sections[0];for(const s of sections)if(s.getBoundingClientRect().top<=threshold)current=s;if(innerHeight+scrollY>=html.scrollHeight-5)current=sections.at(-1);active(current.id)}
