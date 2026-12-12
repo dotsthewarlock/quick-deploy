@@ -1,0 +1,37 @@
+name: Move Planner V0.3 live identity
+on:
+  push:
+    branches: [move-planner-v030-validation]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Exact live assets and protected frozen mirror
+        run: |
+          test "$(git rev-parse HEAD^)" = "43a766dd3fc9abdccc60d8ea1407b8f8c2cc5e8b"
+          git diff --exit-code HEAD^ HEAD -- index.html move-planner/ move-planner-v021/
+          python3 - <<'PY'
+          import pathlib,urllib.request,time,hashlib
+          base="https://dotsthewarlock.github.io/quick-deploy/"
+          files=[pathlib.Path("index.html")]+sorted(pathlib.Path("move-planner").glob("*"))+sorted(pathlib.Path("move-planner-v021").glob("*"))
+          deadline=time.monotonic()+150
+          while True:
+              bad=[]
+              for f in files:
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(base+str(f),headers={"Cache-Control":"no-cache"}),timeout=8) as r:
+                          if r.read()!=f.read_bytes():bad.append(str(f))
+                  except Exception:bad.append(str(f))
+              if not bad:break
+              if time.monotonic()>deadline:raise AssertionError(bad)
+              time.sleep(5)
+          for f in files:print("PASS live identity",f,hashlib.sha256(f.read_bytes()).hexdigest(),flush=True)
+          print("PASS active and frozen live assets",len(files),flush=True)
+          PY
