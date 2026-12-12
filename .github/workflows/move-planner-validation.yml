@@ -1,45 +1,111 @@
-name: Move Planner v0.1 synthetic preflight
+name: Move Planner v0.1 live acceptance
 on:
   push:
     branches: [move-planner-v01-validation]
 permissions:
   contents: read
 jobs:
-  preflight:
+  browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 4
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          node-version: '22'
-          package-manager-cache: false
-      - name: Exact source and synthetic model acceptance
+          python-version: '3.12'
+      - name: Provision pinned browser
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          node <<'JS'
-          const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),cp=require("node:child_process");
-          const h=fs.readFileSync("move-planner/index.html","utf8"),original=cp.execFileSync("git",["show","8b1b477df2191f202f051ee8ca0a3a09e94e9a55:index.html"],{encoding:"utf8"}),launcher=fs.readFileSync("index.html","utf8");
-          assert.equal(h,cp.execFileSync("git",["show","9a09177dc0aa2eb49cbc61651d699429f7921a4b:move-planner/index.html"],{encoding:"utf8"}));
-          assert.equal(launcher,cp.execFileSync("git",["show","9a09177dc0aa2eb49cbc61651d699429f7921a4b:index.html"],{encoding:"utf8"}));
-          assert.equal(launcher.replace(/<article class="app" aria-labelledby="move-title">[\s\S]*?<\/article>/,""),original);
-          const model=h.match(/<script id="model">([\s\S]*?)<\/script>/)[1],ui=h.match(/<script id="ui">([\s\S]*?)<\/script>/)[1];
-          new vm.Script(ui);const context=vm.createContext({});vm.runInContext(model,context);
-          const run=s=>vm.runInContext(s,context),test=(name,expr)=>{assert.equal(run(expr),true,name);console.log("PASS",name)};
-          test("valid starter and baseline budget","validate(starter()).schemaVersion===1&&budget(starter()).transport===135");
-          test("blocked task","blocked(starter(),starter().tasks.find(t=>t.id==='pack')).length===1");
-          test("gate closed initially","!gate(starter()).ready");
-          test("gate with explicit assisted deferral", "(()=>{let w=starter();for(const id of ['setup','pack','empty'])w=changeStatus(w,id,'done');w=changeStatus(w,'cabinet','deferred','Assisted move scheduled separately');return gate(w).ready})()");
-          test("deferred packing blocks", "(()=>{let w=starter();w=changeStatus(w,'setup','done');w=changeStatus(w,'pack','deferred','Later');return !gate(w).ready})()");
-          test("reopen prerequisite cascades", "(()=>{let w=starter();for(const id of ['setup','pack','empty','cabinet'])w=changeStatus(w,id,'done');w=changeStatus(w,'setup','todo');return !gate(w).ready&&w.tasks.find(t=>t.id==='cabinet').status==='todo'})()");
-          test("roundtrip", "JSON.stringify(parseImport(JSON.stringify(starter())))===JSON.stringify(starter())");
-          for(const [name,expr] of [["malformed","parseImport('{')"],["unsupported","validate({...starter(),schemaVersion:2})"],["cycle","(()=>{let w=starter();w.tasks[0].dependsOn=['pack'];return validate(w)})()"],["missing reference","(()=>{let w=starter();w.tasks[0].dependsOn=['missing'];return validate(w)})()"],["blocked completion","changeStatus(starter(),'pack','done')"],["large import","parseImport(' '.repeat(250001))"]]){assert.throws(()=>run(expr),undefined,name);console.log("PASS",name)}
-          test("meeting budget overrun","(()=>{let w=starter();w.session.meetingMinutes=240;return budget(w).transport===0&&budget(w).overrun===60})()");
-          test("meeting conflict","(()=>{let w=starter();w.session.agentArrival=780;return budget(w).meetingConflict})()");
-          assert(!/<script[^>]+src=|<link[^>]+href=|fetch\s*\(|XMLHttpRequest|innerHTML|localStorage\.clear\(/i.test(h));
-          assert(h.includes("connect-src 'none'"));assert(h.includes("textContent"));console.log("PASS static privacy and scope checks");
-          
-          JS
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if ! (timeout 90s python -m playwright install --only-shell chromium && timeout 15s python -c "$probe"); then
+            timeout 120s python -m playwright install --with-deps chromium
+            timeout 15s python -c "$probe"
+          fi
+      - name: Exact live content and synthetic browser acceptance
+        run: |
+          python - <<'PY'
+          import json, pathlib, time, urllib.request, hashlib
+          from playwright.sync_api import sync_playwright
+          url="https://dotsthewarlock.github.io/quick-deploy/move-planner/"
+          expected=pathlib.Path("move-planner/index.html").read_bytes()
+          for attempt in range(18):
+              try:
+                  with urllib.request.urlopen(url,timeout=10) as r: served=r.read()
+                  if served==expected: break
+              except Exception as e: print("Waiting for publication",type(e).__name__)
+              time.sleep(5)
+          else: raise AssertionError("Published content does not match candidate")
+          print("PASS exact live bytes",hashlib.sha256(served).hexdigest(),flush=True)
+          out=pathlib.Path("/tmp/move-qa");out.mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              assert browser.version=="159.0.8154.6",browser.version
+              ctx=browser.new_context(viewport={"width":360,"height":800},accept_downloads=True)
+              page=ctx.new_page()
+              errors=[]
+              page.on("pageerror",lambda e:errors.append(str(e)))
+              page.on("dialog",lambda d:d.accept("Synthetic deferral") if d.type=="prompt" else d.accept())
+              page.goto(url,wait_until="load")
+              assert page.locator("h1").inner_text()=="Move Planner"
+              assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+              page.screenshot(path=str(out/"01-today.png"),full_page=True)
+              page.get_by_role("button",name="Timeline",exact=True).click()
+              assert page.get_by_text("135 min transport").is_visible()
+              page.screenshot(path=str(out/"02-timeline.png"),full_page=True)
+              page.get_by_label("Meeting minutes").fill("60")
+              page.get_by_role("button",name="Apply settings").click()
+              assert page.get_by_text("120 min transport").is_visible()
+              page.get_by_role("button",name="Tasks",exact=True).click()
+              assert page.get_by_label("Status: Pack small items").locator("option[value=done]").is_disabled()
+              for label in ["Prepare boxes and clear route","Pack small items","Empty next cabinet"]:
+                  page.get_by_label("Status: "+label).select_option("done")
+              page.get_by_label("Status: Transfer cabinet safely").select_option("deferred")
+              page.get_by_role("button",name="Today",exact=True).click()
+              assert page.get_by_text("Ready",exact=True).is_visible()
+              page.reload()
+              assert page.get_by_text("Ready",exact=True).is_visible()
+              page.get_by_role("button",name="Tasks",exact=True).click()
+              page.get_by_label("Status: Prepare boxes and clear route").select_option("todo")
+              page.get_by_role("button",name="Today",exact=True).click()
+              assert page.get_by_text("Pending",exact=True).is_visible()
+              page.get_by_role("button",name="Data",exact=True).click()
+              with page.expect_download() as dl: page.get_by_role("button",name="Export JSON backup").click()
+              exported=pathlib.Path(dl.value.path()).read_bytes()
+              ws=json.loads(exported)
+              assert ws["schemaVersion"]==1
+              inp=page.locator("input[type=file]")
+              inp.set_input_files({"name":"invalid.json","mimeType":"application/json","buffer":b"{"})
+              page.get_by_role("button",name="Validate and import").click()
+              assert page.get_by_text("Import rejected:",exact=False).is_visible()
+              assert json.loads(page.evaluate("localStorage.getItem('quick-deploy.move-planner.workspace.v1')"))==ws
+              ws["planTitle"]="<img src=x onerror=alert(1)>"
+              page.locator("input[type=file]").set_input_files({"name":"synthetic.json","mimeType":"application/json","buffer":json.dumps(ws).encode()})
+              page.get_by_role("button",name="Validate and import").click()
+              assert page.get_by_text(ws["planTitle"],exact=True).is_visible()
+              assert page.locator("img").count()==0
+              page.evaluate("localStorage.setItem('synthetic-other-app','keep')")
+              page.get_by_role("button",name="Reset to generic example").click()
+              assert page.evaluate("localStorage.getItem('synthetic-other-app')")=="keep"
+              assert page.evaluate("localStorage.getItem('quick-deploy.move-planner.workspace.v1')") is None
+              page.screenshot(path=str(out/"03-data.png"),full_page=True)
+              for width in [412,768,1280]:
+                  page.set_viewport_size({"width":width,"height":900})
+                  for view in ["Today","Timeline","Tasks","Data"]:
+                      page.get_by_role("button",name=view,exact=True).click()
+                      assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(width,view)
+                  page.get_by_role("button",name="Today",exact=True).click()
+                  page.screenshot(path=str(out/("today-"+str(width)+".png")),full_page=True)
+              page.emulate_media(color_scheme="dark")
+              page.screenshot(path=str(out/"04-dark.png"),full_page=True)
+              assert not errors,errors
+              print("PASS live browser interactions, persistence, recovery, import/export, injection, reset, responsive widths",flush=True)
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: move-planner-synthetic-visuals
+          path: /tmp/move-qa
+          if-no-files-found: ignore
