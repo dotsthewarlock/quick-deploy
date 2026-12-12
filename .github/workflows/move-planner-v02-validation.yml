@@ -1,0 +1,123 @@
+name: Move Planner v0.2 hosted acceptance
+on:
+  push:
+    branches: [move-planner-v02-validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact scope and cheap model preflight
+        run: |
+          test "$(git rev-parse HEAD^)" = "72d17f3fa3d9648d394b4d5aae3c34470cf49318"
+          git diff --exit-code HEAD^ HEAD -- index.html move-planner/
+          for f in move-planner/*.js; do node --input-type=module --check < "$f"; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {starter,validate,gate,budget,changeStatus,parseImport} from './move-planner/model.js';
+          let w=validate(starter());assert.equal(budget(w).transport,135);assert.equal(gate(w).ready,false);
+          assert.throws(()=>changeStatus(w,'pack','done'));
+          for(const id of ['setup','pack','empty','cabinet'])w=changeStatus(w,id,'done');
+          assert(gate(w).ready);w=changeStatus(w,'setup','todo');assert(!gate(w).ready);
+          assert.deepEqual(parseImport(JSON.stringify(w)),w);assert.throws(()=>parseImport('{'));
+          console.log('PASS core model and syntax');
+          JS
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Pinned browser provisioning
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if ! (timeout 90s python -m playwright install --only-shell chromium && timeout 15s python -c "$probe"); then
+            timeout 120s python -m playwright install --with-deps chromium
+            timeout 15s python -c "$probe"
+          fi
+      - name: Hosted synthetic browser acceptance
+        run: |
+          python - <<'PY'
+          import pathlib, threading, http.server, functools, json
+          from playwright.sync_api import sync_playwright, expect
+          root=pathlib.Path.cwd()
+          server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          url=f"http://127.0.0.1:{server.server_port}/move-planner/"
+          out=pathlib.Path("/tmp/move-v02");out.mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              assert browser.version=="159.0.8154.6",browser.version
+              ctx=browser.new_context(viewport={"width":360,"height":800},accept_downloads=True)
+              page=ctx.new_page(); errors=[]
+              page.on("pageerror",lambda e:errors.append(str(e)))
+              page.on("dialog",lambda d:d.accept("Synthetic deferral") if d.type=="prompt" else d.accept())
+              page.goto(url)
+              expect(page.locator("#today h1")).to_be_visible()
+              assert page.locator("main section").count()==5
+              expect(page.get_by_text("135 min transfers",exact=True)).to_be_visible()
+              for width in [360,412,768,1280]:
+                  page.set_viewport_size({"width":width,"height":900})
+                  for section in ["today","team","tasks","later","settings"]:
+                      page.locator(f'a[href="#{section}"]').last.click()
+                      expect(page.locator(f"#{section}-title")).to_be_in_viewport()
+                      assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(width,section)
+                      page.screenshot(path=str(out/f"{width}-{section}.png"))
+              page.locator('a[href="#today"]').last.click()
+              page.locator('a[href="#team"]').click()
+              page.locator('a[href="#settings"]').click()
+              page.go_back()
+              expect(page.locator("#team-title")).to_be_in_viewport()
+              page.go_forward()
+              expect(page.locator("#settings-title")).to_be_in_viewport()
+              page.get_by_label("Meeting minutes").fill("60")
+              page.get_by_role("button",name="Apply session settings").click()
+              expect(page.get_by_text("120 min transfers",exact=True)).to_be_attached()
+              page.locator('a[href="#tasks"]').click()
+              expect(page.get_by_role("checkbox",name="Pack small items",exact=True)).to_be_disabled()
+              for title in ["Prepare boxes and clear route","Pack small items","Empty next cabinet","Transfer cabinet safely"]:
+                  page.get_by_role("checkbox",name=title,exact=True).check()
+              expect(page.get_by_text("Ready to finish shared work",exact=True)).to_be_attached()
+              page.reload()
+              expect(page.get_by_text("Ready to finish shared work",exact=True)).to_be_attached()
+              page.get_by_role("checkbox",name="Prepare boxes and clear route",exact=True).uncheck()
+              expect(page.get_by_text("Shared work first",exact=True)).to_be_attached()
+              page.locator('a[href="#settings"]').click()
+              with page.expect_download() as d: page.get_by_role("button",name="Export JSON backup").click()
+              ws=json.loads(pathlib.Path(d.value.path()).read_bytes())
+              assert ws["schemaVersion"]==1
+              f=page.locator("input[type=file]")
+              f.set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b"{"})
+              page.get_by_role("button",name="Validate and import").click()
+              expect(page.locator("#notice")).to_contain_text("Import rejected:",timeout=5000)
+              assert json.loads(page.evaluate("localStorage.getItem('quick-deploy.move-planner.workspace.v1')"))==ws
+              ws["planTitle"]="<img src=x onerror=alert(1)>"
+              f.set_input_files({"name":"synthetic.json","mimeType":"application/json","buffer":json.dumps(ws).encode()})
+              page.get_by_role("button",name="Validate and import").click()
+              expect(page.locator("#today h1")).to_have_text(ws["planTitle"])
+              assert page.locator("img").count()==0
+              page.evaluate("localStorage.setItem('synthetic-other-app','keep')")
+              page.get_by_role("button",name="Reset to generic example").click()
+              assert page.evaluate("localStorage.getItem('synthetic-other-app')")=="keep"
+              assert page.evaluate("localStorage.getItem('quick-deploy.move-planner.workspace.v1')") is None
+              page.get_by_label("Theme",exact=True).select_option("dark")
+              page.locator('a[href="#today"]').last.click()
+              page.screenshot(path=str(out/"dark.png"))
+              assert not errors,errors
+              print("PASS hosted responsive, history, checklist, readiness, budget, persistence, import rejection, injection, reset and theme",flush=True)
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: move-planner-v02-visuals
+          path: /tmp/move-v02
+          if-no-files-found: ignore
