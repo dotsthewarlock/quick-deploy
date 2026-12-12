@@ -1,0 +1,59 @@
+name: Move Planner frozen edition acceptance
+on:
+  push:
+    branches: [move-planner-frozen-validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact scope and model contract
+        run: |
+          test "$(git rev-parse HEAD^)" = "09c7d4f289d8f35114558a10988e2b808ce85efe"
+          git diff --exit-code HEAD^ HEAD -- index.html move-planner/ move-planner-v021/
+          git diff --exit-code 20e108d1fa766a2f78b683f4156bca308af2853e HEAD^ -- move-planner/
+          test "$(git diff --name-only 20e108d1fa766a2f78b683f4156bca308af2853e HEAD^ | wc -l)" = 10
+          for f in move-planner-v021/*.js; do node --input-type=module --check < "$f"; done
+          for f in navigation.js styles.css visuals.js; do cmp "move-planner/$f" "move-planner-v021/$f"; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import * as a from './move-planner/model.js';
+          import * as f from './move-planner-v021/model.js';
+          const w=f.validate(f.starter());
+          assert.equal(w.session.start,720);assert.equal(w.session.end,1020);
+          assert.equal(w.session.agentWindowStart,780);assert.equal(w.session.agentWindowEnd,900);
+          assert.equal(f.budget(w).transport,195);assert.equal(f.budget(w).forecast,810);
+          assert.equal(a.budget(a.starter()).transport,135);
+          assert.notEqual(a.KEY,f.KEY);assert.deepEqual(a.parseImport(JSON.stringify(w)),w);
+          assert.deepEqual(f.parseImport(JSON.stringify(a.starter())),a.starter());
+          console.log('PASS protected active app, mirror scope, schedule and bidirectional schema');
+          JS
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Pinned browser provisioning
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if ! (timeout 90s python -m playwright install --only-shell chromium && timeout 15s python -c "$probe"); then
+            timeout 120s python -m playwright install --with-deps chromium
+            timeout 15s python -c "$probe"
+          fi
+      - name: Hosted mirror acceptance
+        run: python .github/validation/move-planner-frozen.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: frozen-visuals
+          path: /tmp/frozen-qa
+          if-no-files-found: ignore
