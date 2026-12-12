@@ -1,0 +1,44 @@
+name: Move Planner v0.1 synthetic preflight
+on:
+  push:
+    branches: [move-planner-v01-validation]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Exact source and synthetic model acceptance
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node <<'JS'
+          const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),cp=require("node:child_process");
+          const h=fs.readFileSync("move-planner/index.html","utf8"),original=cp.execFileSync("git",["show","8b1b477df2191f202f051ee8ca0a3a09e94e9a55:index.html"],{encoding:"utf8"}),launcher=fs.readFileSync("index.html","utf8");
+          assert.equal(h,cp.execFileSync("git",["show","9a09177dc0aa2eb49cbc61651d699429f7921a4b:move-planner/index.html"],{encoding:"utf8"}));
+          assert.equal(launcher,cp.execFileSync("git",["show","9a09177dc0aa2eb49cbc61651d699429f7921a4b:index.html"],{encoding:"utf8"}));
+          assert.equal(launcher.replace(/<article class="app" aria-labelledby="move-title">[\s\S]*?<\/article>/,""),original);
+          const model=h.match(/<script id="model">([\s\S]*?)<\/script>/)[1],ui=h.match(/<script id="ui">([\s\S]*?)<\/script>/)[1];
+          new vm.Script(ui);const context=vm.createContext({});vm.runInContext(model,context);
+          const run=s=>vm.runInContext(s,context),test=(name,expr)=>{assert.equal(run(expr),true,name);console.log("PASS",name)};
+          test("valid starter and baseline budget","validate(starter()).schemaVersion===1&&budget(starter()).transport===135");
+          test("blocked task","blocked(starter(),starter().tasks.find(t=>t.id==='pack')).length===1");
+          test("gate closed initially","!gate(starter()).ready");
+          test("gate with explicit assisted deferral", "(()=>{let w=starter();for(const id of ['setup','pack','empty'])w=changeStatus(w,id,'done');w=changeStatus(w,'cabinet','deferred','Assisted move scheduled separately');return gate(w).ready})()");
+          test("deferred packing blocks", "(()=>{let w=starter();w=changeStatus(w,'setup','done');w=changeStatus(w,'pack','deferred','Later');return !gate(w).ready})()");
+          test("reopen prerequisite cascades", "(()=>{let w=starter();for(const id of ['setup','pack','empty','cabinet'])w=changeStatus(w,id,'done');w=changeStatus(w,'setup','todo');return !gate(w).ready&&w.tasks.find(t=>t.id==='cabinet').status==='todo'})()");
+          test("roundtrip", "JSON.stringify(parseImport(JSON.stringify(starter())))===JSON.stringify(starter())");
+          for(const [name,expr] of [["malformed","parseImport('{')"],["unsupported","validate({...starter(),schemaVersion:2})"],["cycle","(()=>{let w=starter();w.tasks[0].dependsOn=['pack'];return validate(w)})()"],["missing reference","(()=>{let w=starter();w.tasks[0].dependsOn=['missing'];return validate(w)})()"],["blocked completion","changeStatus(starter(),'pack','done')"],["large import","parseImport(' '.repeat(250001))"]]){assert.throws(()=>run(expr),undefined,name);console.log("PASS",name)}
+          test("meeting budget overrun","(()=>{let w=starter();w.session.meetingMinutes=240;return budget(w).transport===0&&budget(w).overrun===60})()");
+          test("meeting conflict","(()=>{let w=starter();w.session.agentArrival=780;return budget(w).meetingConflict})()");
+          assert(!/<script[^>]+src=|<link[^>]+href=|fetch\s*\(|XMLHttpRequest|innerHTML|localStorage\.clear\(/i.test(h));
+          assert(h.includes("connect-src 'none'"));assert(h.includes("textContent"));console.log("PASS static privacy and scope checks");
+          
+          JS
