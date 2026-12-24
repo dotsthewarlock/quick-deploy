@@ -71,7 +71,11 @@ button,.settings-nav button,.header-actions button,.trip-actions button{font-siz
 #detail-pane .trip-body{background:var(--surface)}
 #detail-pane .day-links a:not([aria-current]),#detail-pane .day-links button,.trip-actions button:not(.primary,.text-action){background:var(--high)}
 }
-</style></head><body><header><div class="title-row"><button id="back-trips" aria-label="Back to trips" hidden>←</button><h1>Ski Outlook</h1></div><div class="header-actions"><button id="refresh" class="primary" hidden>Refresh</button><button id="manage" class="settings-button" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 3 2 .9 2.7-1.5 2 3.4-2 2.2v2l2 2.2-2 3.4-2.7-1.5-2 .9-.8 3h-4l-.8-3-2-.9-2.7 1.5-2-3.4 2-2.2v-2l-2-2.2 2-3.4 2.7 1.5 2-.9z"/><circle cx="12" cy="12" r="3"/></svg></button></div></header><main><section id="empty-state" class="empty-state" aria-labelledby="empty-title" hidden><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M12 13v6M9 16h6"/></svg><h2 id="empty-title">Import your ski trips</h2><p id="empty-message">Load a JSON or ZIP trip plan to see your upcoming outlooks.</p><button id="import-primary" class="primary">Import trip plan</button><p class="privacy-note">Automatically saved on this browser. Other apps on this same origin may access your plan. Use a trusted browser.</p></section><p id="notice" role="status" aria-live="polite" hidden></p><section id="overview" aria-label="Trip summary" hidden></section><div id="workspace" hidden><div id="trip-list"><div id="groups"></div><details id="past" hidden><summary>Past trips</summary><div id="past-groups"></div></details></div><section id="detail-pane" aria-label="Selected trip details" hidden></section></div></main><dialog id="settings-dialog" aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title">Settings</h2><button id="close-settings" aria-label="Close settings" autofocus>Close</button></div><p id="status" role="status" aria-live="polite"></p><nav class="settings-nav" aria-label="Settings sections"><button data-setting="trips" aria-pressed="true">Trips</button><button data-setting="data" aria-pressed="false">Local data</button><button data-setting="diagnostics" aria-pressed="false">Diagnostics</button><button data-setting="method" aria-pressed="false">Methodology</button></nav><section class="settings-section" data-section="trips"><h3>Trip management</h3><p id="source" class="muted">No plan loaded</p><p class="privacy-note">Imported plans and validated date edits are saved automatically. Other apps on this same origin may access them. Manual resort evidence is session-only.</p><label>Import or replace JSON / ZIP<input type="file" id="file" accept=".json,.zip"></label><button id="reload-plan" hidden>Load changed saved plan</button><div id="trip-settings"></div></section><section class="settings-section" data-section="data" hidden><h3>Local data</h3><p id="retention-note" class="muted">No saved plan</p><p id="cache-note" class="muted">Public weather only; same-origin apps may infer resort interests. No continuous polling.</p><button id="delete-data" class="delete-action">Delete local data</button></section><section class="settings-section" data-section="diagnostics" hidden><h3>Diagnostics</h3><p id="diagnostic-status" class="muted"></p><p id="cache-summary" class="muted"></p><p id="weather-status" role="status" aria-live="polite" hidden></p><div id="trip-diagnostics"></div></section><section class="settings-section" data-section="method" hidden><h3>Methodology</h3><details id="method"><summary>Evidence, confidence &amp; method</summary><p>Diagnostic evidence strength is separate from daily confidence. It is not the chance of skiing. Strong requires fresh target-date operational evidence and complete near-term ensemble, or direct evidence of a restriction. Moderate: usable near-term weather with uncertainty. Limited: extended daily or weekly evidence. Low: seasonal or historical context only. Unknown: no usable evidence. Trip confidence is the weakest relevant day.</p><p>Only public resort identifiers and forecast options are sent. The report service receives resort and feed names, never your dates or notes. Public results are cached locally. While visible the app checks due sources, with browser locking for automatic requests. Operations refresh every 30 minutes and snow reports hourly on ski days, less often for later trips. Earlier observations are time-stamped. Counts do not establish lesson availability or future access. Near-term weather refreshes every three hours. Daily confidence reflects forecast spread, freshness, model agreement and completeness. It is independent of ski quality. An empty ski-date list assumes all dates in the inclusive trip window; skiing intent is not booking or operation confirmation. Current resort observations do not establish future operational suitability.</p><p>Positive conditions require suitable terrain and coverage, required lifts or lessons operating, and acceptable skiing weather. Overall probability is not established: the conditional terms have not been calibrated. Daily quality is the median of valid ensemble scores, rounded to the nearest five. Excellent starts at 90, good at 75, fair at 60, challenging at 40 and poor below 40. These are provisional planning ratings. Historical and seasonal numbers use a different, older weather measure.</p><p>Each forecast starts at 85. Snow in the 24 hours before skiing adds 4, 9, 13 or 15 points at 2, 5, 10 or 15 cm, interpolated between anchors. Gusts from 30 to 70 km/h cost up to 20 points, using 70% average exposure and 30% peak. Rain up to 6 mm costs up to 35 points. A high between 2 and 10°C costs up to 20. Only the larger loss counts. Lows from −12 to −25°C cost up to 15, as does visibility falling from 1 km to zero.</p><p>Refreeze costs up to 20 based on the previous 24 hours of thaw or rain, freezing at ski time and subsequent snow cover. Missing history or visibility reduces confidence. Scores use lesson hours or 9 AM–4 PM local time. Explanations highlight up to two changes of at least five points in the middle forecast scenario or pair. Precipitation and gusts refer to preceding hours; partial-hour precipitation assumes uniform rate, temperature uses hourly samples. Snowmaking wet-bulb threshold <span class="temperature-lines"><span class="temperature-c">≤−2.5°C</span><span class="temperature-f">≤27.5°F</span></span> Modeled snow and snowmaking are not actual groomed base. Current operations do not guarantee future opening. Live operations are qualified after two hours and snow reports after six. Manual trip restrictions are separate. Daily forecasts expire after 12 hours.</p><p>Historical inputs require one comparable outcome per season, source and observation window. Fewer than five independent seasons are exploratory; independence and representativeness are attested, not independently verified. Future calibration requires versioned forecast/outcome pairs, held-out seasons, reliability diagrams and Brier skill against seasonal climatology. No automated resort-history extraction.</p><p>Weather climatology: ERA5 temperature, rain and snowfall; ERA5-Land modeled natural snow depth. Twenty completed seasons (2006–07 to 2025–26), calendar date ±3 days, each season weighted equally; daily 09:00–16:00 local weather criteria omit wind and do not use private lesson hours. Snow depth is the distribution of seasonal window means, not piste base. The historical weather fraction is not an operational success frequency or independent Bernoulli sample. Seasonal signals are ensemble-mean regional anomalies against provider model climatology, not day-specific predictions. Temperature anomalies are differences from normal, not absolute temperatures; degree-hours are accumulated positive warmth above freezing. Elevation comparisons use the same approximate resort reference coordinate at published lower and upper skiing elevations, not measured lift locations.</p><p>Data: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> (CC BY 4.0; non-commercial API), <a href="https://open-meteo.com/en/docs/historical-weather-api" rel="noreferrer">ERA5 / ERA5-Land via Open-Meteo</a>, <a href="https://open-meteo.com/en/docs/seasonal-forecast-api" rel="noreferrer">ECMWF EC46 / SEAS5 via Open-Meteo</a>. Historical derived summaries: <a href="https://github.com/dotsthewarlock/quick-deploy/actions/runs/47593663993/artifacts/15963503503" rel="noreferrer">acquisition evidence</a>. Calculations modified as described above.</p><p><a href="https://open-meteo.com/en/docs" rel="noreferrer">Weather data: Open-Meteo</a> · <a href="https://open-meteo.com/en/docs/ensemble-api" rel="noreferrer">Ensemble methodology</a></p></details><p class="muted">Ski Outlook v1.3.2</p></section></dialog><dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description"><h2 id="delete-title">Delete local data?</h2><p id="delete-description">Remove the saved trip plan, cached weather and local preferences from this browser. Other apps' data and imported files are not affected.</p><div class="actions"><button id="cancel-delete" autofocus>Cancel</button><button id="confirm-delete" class="delete-action">Delete data</button></div></dialog><dialog id="date-picker" aria-labelledby="date-heading"><h2 id="date-heading">Change dates</h2>
+.trail-filters{background:inherit;gap:4px;padding:4px 0}
+.trail-filters button{flex:1 1 auto;padding:4px 8px}
+.trail-list .run-row{overflow-wrap:anywhere}
+@media(max-width:399px){.trail-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><header><div class="title-row"><button id="back-trips" aria-label="Back to trips" hidden>←</button><h1>Ski Outlook</h1></div><div class="header-actions"><button id="refresh" class="primary" hidden>Refresh</button><button id="manage" class="settings-button" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 3 2 .9 2.7-1.5 2 3.4-2 2.2v2l2 2.2-2 3.4-2.7-1.5-2 .9-.8 3h-4l-.8-3-2-.9-2.7 1.5-2-3.4 2-2.2v-2l-2-2.2 2-3.4 2.7 1.5 2-.9z"/><circle cx="12" cy="12" r="3"/></svg></button></div></header><main><section id="empty-state" class="empty-state" aria-labelledby="empty-title" hidden><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M12 13v6M9 16h6"/></svg><h2 id="empty-title">Import your ski trips</h2><p id="empty-message">Load a JSON or ZIP trip plan to see your upcoming outlooks.</p><button id="import-primary" class="primary">Import trip plan</button><p class="privacy-note">Automatically saved on this browser. Other apps on this same origin may access your plan. Use a trusted browser.</p></section><p id="notice" role="status" aria-live="polite" hidden></p><section id="overview" aria-label="Trip summary" hidden></section><div id="workspace" hidden><div id="trip-list"><div id="groups"></div><details id="past" hidden><summary>Past trips</summary><div id="past-groups"></div></details></div><section id="detail-pane" aria-label="Selected trip details" hidden></section></div></main><dialog id="settings-dialog" aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title">Settings</h2><button id="close-settings" aria-label="Close settings" autofocus>Close</button></div><p id="status" role="status" aria-live="polite"></p><nav class="settings-nav" aria-label="Settings sections"><button data-setting="trips" aria-pressed="true">Trips</button><button data-setting="data" aria-pressed="false">Local data</button><button data-setting="diagnostics" aria-pressed="false">Diagnostics</button><button data-setting="method" aria-pressed="false">Methodology</button></nav><section class="settings-section" data-section="trips"><h3>Trip management</h3><p id="source" class="muted">No plan loaded</p><p class="privacy-note">Imported plans and validated date edits are saved automatically. Other apps on this same origin may access them. Manual resort evidence is session-only.</p><label>Import or replace JSON / ZIP<input type="file" id="file" accept=".json,.zip"></label><button id="reload-plan" hidden>Load changed saved plan</button><div id="trip-settings"></div></section><section class="settings-section" data-section="data" hidden><h3>Local data</h3><p id="retention-note" class="muted">No saved plan</p><p id="cache-note" class="muted">Public weather only; same-origin apps may infer resort interests. No continuous polling.</p><button id="delete-data" class="delete-action">Delete local data</button></section><section class="settings-section" data-section="diagnostics" hidden><h3>Diagnostics</h3><p id="diagnostic-status" class="muted"></p><p id="cache-summary" class="muted"></p><p id="weather-status" role="status" aria-live="polite" hidden></p><div id="trip-diagnostics"></div></section><section class="settings-section" data-section="method" hidden><h3>Methodology</h3><details id="method"><summary>Evidence, confidence &amp; method</summary><p>Diagnostic evidence strength is separate from daily confidence. It is not the chance of skiing. Strong requires fresh target-date operational evidence and complete near-term ensemble, or direct evidence of a restriction. Moderate: usable near-term weather with uncertainty. Limited: extended daily or weekly evidence. Low: seasonal or historical context only. Unknown: no usable evidence. Trip confidence is the weakest relevant day.</p><p>Only public resort identifiers and forecast options are sent. The report service receives resort and feed names, never your dates or notes. Public results are cached locally. While visible the app checks due sources, with browser locking for automatic requests. Operations refresh every 30 minutes and snow reports hourly on ski days, less often for later trips. Earlier observations are time-stamped. Counts do not establish lesson availability or future access. Near-term weather refreshes every three hours. Daily confidence reflects forecast spread, freshness, model agreement and completeness. It is independent of ski quality. An empty ski-date list assumes all dates in the inclusive trip window; skiing intent is not booking or operation confirmation. Current resort observations do not establish future operational suitability.</p><p>Positive conditions require suitable terrain and coverage, required lifts or lessons operating, and acceptable skiing weather. Overall probability is not established: the conditional terms have not been calibrated. Daily quality is the median of valid ensemble scores, rounded to the nearest five. Excellent starts at 90, good at 75, fair at 60, challenging at 40 and poor below 40. These are provisional planning ratings. Historical and seasonal numbers use a different, older weather measure.</p><p>Each forecast starts at 85. Snow in the 24 hours before skiing adds 4, 9, 13 or 15 points at 2, 5, 10 or 15 cm, interpolated between anchors. Gusts from 30 to 70 km/h cost up to 20 points, using 70% average exposure and 30% peak. Rain up to 6 mm costs up to 35 points. A high between 2 and 10°C costs up to 20. Only the larger loss counts. Lows from −12 to −25°C cost up to 15, as does visibility falling from 1 km to zero.</p><p>Refreeze costs up to 20 based on the previous 24 hours of thaw or rain, freezing at ski time and subsequent snow cover. Missing history or visibility reduces confidence. Scores use lesson hours or 9 AM–4 PM local time. Explanations highlight up to two changes of at least five points in the middle forecast scenario or pair. Precipitation and gusts refer to preceding hours; partial-hour precipitation assumes uniform rate, temperature uses hourly samples. Snowmaking wet-bulb threshold <span class="temperature-lines"><span class="temperature-c">≤−2.5°C</span><span class="temperature-f">≤27.5°F</span></span> Modeled snow and snowmaking are not actual groomed base. Current operations do not guarantee future opening. Live operations are qualified after two hours and snow reports after six. Manual trip restrictions are separate. Daily forecasts expire after 12 hours.</p><p>Historical inputs require one comparable outcome per season, source and observation window. Fewer than five independent seasons are exploratory; independence and representativeness are attested, not independently verified. Future calibration requires versioned forecast/outcome pairs, held-out seasons, reliability diagrams and Brier skill against seasonal climatology. No automated resort-history extraction.</p><p>Weather climatology: ERA5 temperature, rain and snowfall; ERA5-Land modeled natural snow depth. Twenty completed seasons (2006–07 to 2025–26), calendar date ±3 days, each season weighted equally; daily 09:00–16:00 local weather criteria omit wind and do not use private lesson hours. Snow depth is the distribution of seasonal window means, not piste base. The historical weather fraction is not an operational success frequency or independent Bernoulli sample. Seasonal signals are ensemble-mean regional anomalies against provider model climatology, not day-specific predictions. Temperature anomalies are differences from normal, not absolute temperatures; degree-hours are accumulated positive warmth above freezing. Elevation comparisons use the same approximate resort reference coordinate at published lower and upper skiing elevations, not measured lift locations.</p><p>Data: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> (CC BY 4.0; non-commercial API), <a href="https://open-meteo.com/en/docs/historical-weather-api" rel="noreferrer">ERA5 / ERA5-Land via Open-Meteo</a>, <a href="https://open-meteo.com/en/docs/seasonal-forecast-api" rel="noreferrer">ECMWF EC46 / SEAS5 via Open-Meteo</a>. Historical derived summaries: <a href="https://github.com/dotsthewarlock/quick-deploy/actions/runs/47593663993/artifacts/15963503503" rel="noreferrer">acquisition evidence</a>. Calculations modified as described above.</p><p><a href="https://open-meteo.com/en/docs" rel="noreferrer">Weather data: Open-Meteo</a> · <a href="https://open-meteo.com/en/docs/ensemble-api" rel="noreferrer">Ensemble methodology</a></p></details><p class="muted">Ski Outlook v1.4.0</p></section></dialog><dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description"><h2 id="delete-title">Delete local data?</h2><p id="delete-description">Remove the saved trip plan, cached weather and local preferences from this browser. Other apps' data and imported files are not affected.</p><div class="actions"><button id="cancel-delete" autofocus>Cancel</button><button id="confirm-delete" class="delete-action">Delete data</button></div></dialog><dialog id="date-picker" aria-labelledby="date-heading"><h2 id="date-heading">Change dates</h2>
 <label>Start date<input id="from-day" type="date" required></label>
 <label>End date <span class="muted">(optional)</span><input id="to-day" type="date"></label>
 <p class="muted">Leave the end date blank for one day. A new range includes every day.</p>
@@ -486,44 +490,71 @@ function trailCounts(a){
 }
 const barNode=document.querySelector('header');
 if(window.ResizeObserver)new ResizeObserver(()=>document.body.style.setProperty('--bar-height',barNode.offsetHeight+'px')).observe(barNode);
-const trailPrefs=new Map();
-function trailBrowser(g,a){
- const d=el('details',undefined,'trail-list'),t=a.terrain,key=g.id+'|'+g.resort_id;
- const pref=trailPrefs.get(key)||{level:'Green',open:true};
- const list=el('div'),filters=el('div',undefined,'trail-filters'),result=el('div',undefined,'muted');
- result.setAttribute('role','status');
- const reset=el('button','Show all trails');reset.type='button';reset.hidden=true;
- d.append(el('summary','Browse trails'),filters,result,reset,list);
- function update(){
-  const pinned=filters.getBoundingClientRect().top<=parseFloat(getComputedStyle(filters).top)+1;
-  trailPrefs.set(key,pref);draw();
-  if(pinned)filters.parentElement.querySelector('summary').scrollIntoView({block:'start',behavior:'instant'})
+const trailPrefs=new Map(),levelNames={Green:'Green',Blue:'Blue',Black:'Black',DoubleBlack:'Double black'};
+const LEVEL_KEY='ski-outlook.levels.v1';
+function parseLevels(raw){
+ if(raw==='all'||raw==='')return [];
+ const list=raw.toLowerCase().split(',').map(v=>Object.keys(levelNames).find(k=>k.toLowerCase()===v.trim().replaceAll('-','')));
+ ok(list.every(Boolean),'Use green, blue, black, doubleblack or all for levels.');
+ return [...new Set(list)];
+}
+function rememberedLevels(){
+ try{return parseLevels(localStorage.getItem(LEVEL_KEY)??'green')}catch{return ['Green']}
+}
+let chosen=rememberedLevels();
+function levelCode(){return chosen.length?chosen.map(k=>k.toLowerCase()).join(','):'all'}
+function matchesLevel(row){return !chosen.length||chosen.includes(row[1])}
+function terrainControls(){
+ const bar=el('div',undefined,'trail-filters');
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','Preferred terrain');
+ for(const [key,name] of Object.entries(levelNames)){
+  const b=el('button',name);b.setAttribute('aria-pressed',String(chosen.includes(key)));
+  b.onclick=()=>{
+   chosen=Object.keys(levelNames).filter(k=>k===key?!chosen.includes(k):chosen.includes(k));
+   if(sharedTrip){
+    const u=new URL(location.href);u.searchParams.set('levels',levelCode());
+    history.replaceState(history.state,'',u);
+   }
+   if(!linkLevels)try{localStorage.setItem(LEVEL_KEY,levelCode())}catch{}
+   for(const p of trailPrefs.values())p.full=false;
+   render();
+  };
+  bar.append(b);
  }
- reset.onclick=()=>{pref.level='All';pref.open=false;update();filters.children[3].focus({preventScroll:true})};
- const levels=['Green','Blue','Black','All'];
- for(const name of [...levels,'Open only']){
-  const b=el('button',name);b.type='button';b.setAttribute('aria-label',name);
-  b.onclick=()=>{if(name==='Open only')pref.open=!pref.open;else pref.level=name;update()};
-  filters.append(b)
- }
- function draw(){
-  for(const b of filters.children)b.setAttribute('aria-pressed',String(b.textContent==='Open only'?pref.open:b.textContent===pref.level));
-  const rows=t.rows.filter(r=>(!pref.open||r[2]==='Open')&&(pref.level==='All'||r[1]===pref.level||pref.level==='Black'&&r[1]==='DoubleBlack'))
-   .sort((a,b)=>a[4].localeCompare(b[4])||Number(b[2]==='Open')-Number(a[2]==='Open')||a[0].localeCompare(b[0]));
-  result.textContent=rows.length?rows.length+' shown':'No matching trails reported';
-  reset.hidden=rows.length>0;
-  list.replaceChildren();let area;
-  for(const [name,level,state,groomed,group] of rows){
-   if(group!==area&&group)list.append(el('h4',group));area=group;
+ return bar
+}
+function trailBrowser(g,a,days){
+ const t=a.terrain,key=g.id+'|'+g.resort_id;
+ const pref=trailPrefs.get(key)||{full:false};
+ trailPrefs.set(key,pref);
+ const d=el('details',undefined,'trail-list');
+ const matches=t.rows.filter(matchesLevel).sort((a,b)=>a[4].localeCompare(b[4])||a[0].localeCompare(b[0]));
+ const open=matches.filter(r=>r[2]==='Open'),other=matches.filter(r=>r[2]!=='Open');
+ const head=el('summary',(chosen.length?'Matching trails':'All difficulties')+' · '+open.length+' open today');
+ d.append(head);d.open=pref.expanded??(days===0||days===1);
+ head.onclick=e=>{e.preventDefault();d.open=!d.open;pref.expanded=d.open};
+ function group(rows){
+  const list=el('div');let area;
+  for(const [name,level,state,groomed,zone] of rows){
+   if(zone&&zone!==area)list.append(el('h4',zone));area=zone;
    const line=el('div',undefined,'run-row');
-   const label=({DoubleBlack:'Double black',TerrainPark:'Terrain park',Other:'Unrated'})[level]||level;
-   line.append(el('span',name));
-   const meta=[pref.level==='All'||level==='DoubleBlack'?label:'',pref.open?'':state,groomed===true?'Groomed':groomed===false&&state==='Open'?'Ungroomed':''].filter(Boolean);
-   if(meta.length)line.append(el('small',meta.join(' · '),'muted'));
-   list.append(line)
+   line.append(el('span',name),el('small',[levelNames[level]||level,state!=='Open'?state:groomed?'Groomed':groomed===false?'Ungroomed':''].filter(Boolean).join(' · '),'muted'));list.append(line)
   }
+  return list
  }
- d.ontoggle=()=>{if(d.open)draw()};return d
+ if(!open.length)d.append(el('p',t.partial||a.older?'No open matches in this report. Coverage may be incomplete.':'No matching open trails reported today.'));
+ const items=el('div'),more=el('button');
+ function display(){
+  items.replaceChildren(group(pref.full?open:open.slice(0,6)));
+  more.textContent=pref.full?'Show fewer':'Show all ('+open.length+')';
+  more.setAttribute('aria-expanded',String(pref.full));
+ }
+ display();d.append(items);
+ if(open.length>6){more.onclick=()=>{pref.full=!pref.full;display()};d.append(more)}
+ if(other.length){
+  const closed=el('details');closed.append(el('summary','Closed and other statuses ('+other.length+')'),group(other));d.append(closed)
+ }
+ return d;
 }
 
 function boyneSnapshot(x,prev){
@@ -722,17 +753,17 @@ function render(){
   official.href=profile.report;official.rel='noreferrer';official.target='_blank';
   const todayTrip=near[0]?.days===0,confirmed=rows.some(x=>x.op.state==='available');
   const heading=restriction||confirmed?ops:view.lines.length?(todayTrip?'Mountain conditions':'Today’s mountain report'):sci.kind==='forecast'?'Weather only':'Mountain conditions';
-  dec.append(el('h3',heading));
+  dec.append(el('h3',heading),terrainControls());
   if(view.lines.length){
    for(const line of view.lines)dec.append(el('p',line));
-   if(todayTrip&&view.ops&&!view.ops.older&&view.ops.values.lifts===0)dec.append(el('p','Check opening times before setting out.'));if(!todayTrip)dec.append(el('p','Future openings are unconfirmed.','muted'))
+   if(todayTrip&&view.ops&&!view.ops.older&&view.ops.values.lifts===0)dec.append(el('p','Check opening times before setting out.'));if(!todayTrip&&!t.past)dec.append(el('p','Today’s conditions only. Future openings are unconfirmed.','muted'))
   }
   if(finite(runs?.values.trails)){
    const counts=trailCounts(runs);if(counts.childElementCount)dec.append(counts);
    if(runs.terrain?.rows.length){
     const t=runs.terrain;
     if(t.partial)dec.append(el('p',t.map?'Map coverage may differ from the resort report.':'Partial trail list','trail-warning'));
-    dec.append(trailBrowser(g,runs));
+    dec.append(trailBrowser(g,runs,rows[0]?.days));
     const info=el('details',undefined,'report-info');
     info.append(el('summary','Source and coverage'),el('p',({stowe:'Stowe · Spruce Peak guide',brighton:'Mt. Brighton terrain report',boyne:'Boyne Mountain · ReportPal',tremblant:'Tremblant map · 2026–27 resort totals'})[g.resort_id]));
     if(t.total)info.append(el('p','Percentage counts trails, regardless of length or area.'));
@@ -740,12 +771,13 @@ function render(){
     dec.append(info)
    }
   }
+  if(!runs?.terrain?.rows.length)dec.append(el('p',busy?'Checking trails…':'Individual trail status unavailable','muted'));
   if(view.notes){
    const note=el('details'),body=el('p',view.notes.text);
    body.style.whiteSpace='pre-line';body.style.overflowWrap='anywhere';
    note.append(el('summary','Resort notes · '+view.notes.stamp),body);dec.append(note)
   }
-  if(!view.lines.length)dec.append(el('p',busy?'Checking resort report…':'Current resort report unavailable','muted'));art.append(dec);
+  art.append(dec);
   if(near.length&&rows.length>1)art.append(panel);
   if(rows.some(row=>row.m)){
    const metrics=el('details'),grid=forecastSummary(g,rows,models,weather.get(g.resort_id),true);
@@ -869,7 +901,7 @@ $('cancel-delete').onclick=()=>{$('delete-dialog').close()};
 $('confirm-delete').onclick=()=>{if(!busy){$('delete-dialog').close();void deleteLocalData()}};
 let deletingData=false;
 async function deleteLocalData(){if(sharedTrip||busy)return;busy=true;deletingData=true;$('file').disabled=true;$('reload-plan').disabled=true;$('refresh').disabled=true;$('delete-data').disabled=true;cancelStartup();let planDeleted=false;
-try{await cacheReady;const clear=async()=>{ok(storageKnown&&!conflict,'Saved plan unavailable or changed; load it before deleting');ok(storageRead()===savedRaw,'Saved plan changed in another tab; load it before deleting');++epoch;storageDelete(savedRaw);planDeleted=true;savedRaw=null;storageKnown=true;conflict=false;activeSaved=false;plan=emptyPlan();imported=false;evidence.clear();reports.clear();mountain.clear();weather.clear();cachedRecords.clear();render();ok(cacheAvailable,'Persistent weather cache unavailable');await cacheTx('readwrite',store=>store.clear());closeSettings()};
+try{await cacheReady;const clear=async()=>{ok(storageKnown&&!conflict,'Saved plan unavailable or changed; load it before deleting');ok(storageRead()===savedRaw,'Saved plan changed in another tab; load it before deleting');++epoch;storageDelete(savedRaw);localStorage.removeItem(LEVEL_KEY);chosen=['Green'];planDeleted=true;savedRaw=null;storageKnown=true;conflict=false;activeSaved=false;plan=emptyPlan();imported=false;evidence.clear();reports.clear();mountain.clear();weather.clear();cachedRecords.clear();render();ok(cacheAvailable,'Persistent weather cache unavailable');await cacheTx('readwrite',store=>store.clear());closeSettings()};
 if(navigator.locks){await navigator.locks.request(CACHE_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{ok(lock,'Another tab is refreshing; local data unchanged');await clear()})}else await clear();
 $('status').textContent='Local plan and weather data deleted.';
 }catch(e){$('status').textContent=(planDeleted?'Saved plan deleted; weather cache deletion not confirmed. ':'Deletion stopped; saved plan unchanged. ')+String(e.message||e).slice(0,160)}
@@ -886,7 +918,7 @@ window.addEventListener('storage',event=>{if(sharedTrip)return;if(event.key===ST
 // Public links use the import schema without reading or replacing the local itinerary.
 const tripKeys=['resort','date','start','end','dates','lesson','deadline','status','label','notes'];
 const query=new URLSearchParams(location.search);
-const sharedTrip=tripKeys.some(k=>query.has(k));
+const linkLevels=query.has('levels');const sharedTrip=linkLevels||tripKeys.some(k=>query.has(k));
 let linkError='';
 function planFromLink(params,now=Date.now()){
  const q=Object.create(null);
@@ -921,7 +953,7 @@ function planFromLink(params,now=Date.now()){
 // Build links from public fields only. A new date selection starts a fresh outlook.
 function publicLink(g,start,end){
  const url=new URL(location.pathname,location.origin),p=url.searchParams;
- p.set('resort',g.resort_id);
+ p.set('resort',g.resort_id);p.set('levels',levelCode());
  const changed=!!start;
  start=start||g.window_start;
  end=changed?(end||start):g.window_end_inclusive;
@@ -981,7 +1013,7 @@ function addLinkGuide(){
  d.append(el('summary','Supported links'),el('p','Open today’s outlook at the resort.'),list,
  el('p','Use ?resort=stowe&date=2026-12-25 for one day. Use start and end for a range, or dates for comma-separated days. Dates use YYYY-MM-DD.'),
  el('p','Optional fields include lesson (13:00-15:00 local time), label, status, deadline and notes. Anyone with the URL can read its contents.'),
- el('p','Share and Copy link include the resort, dates and lesson time only.' ));
+ el('p','Add levels=green,blue or use black, doubleblack or all. Share includes the resort, dates, difficulty preferences and any lesson time.' ));
  d.className='link-guide';$('trip-settings').after(d);
 }
 addLinkGuide();
@@ -998,7 +1030,7 @@ function openLink(){
   section.querySelector('.privacy-note').replaceChildren(home());
  }
  let p;
- try{p=planFromLink(query)}
+ try{if(linkLevels){ok(query.getAll('levels').length===1,'Use levels only once.');chosen=parseLevels(query.get('levels'))}p=planFromLink(query)}
  catch(err){
   linkError=err.message==='Invalid booking status'?'Use planned, confirmed, lodging_confirmed or lessons_calendar_confirmed for status.':err.message;
   clearActivePlan();
