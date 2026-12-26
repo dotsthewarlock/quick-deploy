@@ -28,18 +28,28 @@ details{border-bottom:1px solid #283947}details[open]{background:#131f2a}
 .info{padding:0 9px 12px;line-height:1.6;font-size:13px}.info i{margin:0 4px}.info b{color:#a9d9fb}.info p{margin:3px 0 8px}
 footer{margin:16px 0;flex-wrap:wrap}.warn{color:#ffcb84}
 @media(max-width:370px){main{padding-inline:6px}.grid{font-size:12px}.name{gap:2px}svg{width:18px}.counts{gap:3px}.line button{font-size:12px}select{font-size:18px}}
-body{--hours:79px;--wait:37px;--pair:56px}
+body{--hours:82px;--wait:37px;--pair:48px}
 .grid{grid-template-columns:var(--cols)}.counts{gap:0;font-weight:650;font-size:14px}.counts span{justify-content:center;min-width:22px}
 .cGreen{color:#67e7af}.cBlue{color:#78bdff}.cBlack{color:#f1f2f6}.cDoubleBlack{color:#ffbd62}
 i.DoubleBlack{background:#ffbd62;box-shadow:7px -7px #ffbd62}
-.none{color:#8293a1;font-weight:400}.Unknown .name i{background:none;border:1px solid #92a6b8}
+.none{color:#8293a1;font-weight:400}.Unknown .name i{background:none;border:1px dashed #92a6b8;border-radius:1px}
 .Scheduled .name i{background:#98b4d0;border-radius:1px}.Onhold .name i,.Delayed .name i{background:#ffbc59;border-radius:1px}
 .Closed .name i{background:#e59090;height:3px}.status{display:block;font-size:11px;line-height:15px;color:#aebfce;font-weight:400}
 .name span{display:block}.name>span{min-width:0}.Open .status{color:#79ddb3}.Onhold .status,.Delayed .status{color:#ffbc59}
 #refresh:disabled{opacity:.6}.info p{margin-bottom:5px}.info .group{margin:5px 0}
-@media(max-width:370px){body{--hours:67px;--pair:46px;--wait:30px}.counts span{min-width:20px}.counts{font-size:13px}}
+@media(max-width:370px){body{--hours:69px;--pair:42px;--wait:30px}.counts span{min-width:20px}.counts{font-size:13px}}
+summary.grid{white-space:nowrap}.name>span{display:block;overflow:hidden;text-overflow:ellipsis}
+.name i{flex:none}.ScenicOnly .name i{background:#c5a8fc;transform:rotate(45deg);border-radius:0}
+.grid .dir{width:11px;height:11px;margin-right:3px;color:inherit;vertical-align:-1px}
+.grid .Delayed,.Onhold,.Delayed{color:#ffca80}.Closed{color:#d49e9a}.Scheduled .name i{border:2px solid #9ac6ee;background:none;border-radius:50%}
+.Onhold .name i,.Delayed .name i{background:linear-gradient(90deg,#ffca80 35%,transparent 35% 65%,#ffca80 65%)}
+#notice{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 5px}
+.pin{padding-top:6px}.summaryNote{font-size:12px;color:#aec0d0}
+@media(max-width:370px){.grid .dir{width:9px;margin-right:1px}.name{gap:3px}}
 </style>
 <svg style="display:none" aria-hidden="true"><defs>
+<symbol id="up" viewBox="0 0 12 12"><path fill="currentColor" d="M6 1 12 11H0Z"/></symbol>
+<symbol id="down" viewBox="0 0 12 12"><path fill="currentColor" d="M0 1H12L6 11Z"/></symbol>
 <symbol id="ski-chair" viewBox="0 0 24 24">
 <g stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
 <path d="M2 6 22 2M12 4v4l-6 3v6q0 3 3 3h10M6 15h13v3M10 16v3m5-3v3"/>
@@ -61,14 +71,15 @@ i.DoubleBlack{background:#ffbd62;box-shadow:7px -7px #ffbd62}
 <div class="bar"><select id="resort" aria-label="Resort"><option value="tremblant">Tremblant</option><option value="stowe">Stowe</option><option value="brighton">Mt. Brighton</option><option value="boyne">Boyne Mountain</option></select>
 <button id="refresh">Refresh</button></div>
 <div id="filters" class="line" aria-label="Matching runs"></div>
-<div class="pin"><div id="notice" class="hint" role="status"></div>
+<div class="summaryNote" id="overview"></div><div class="pin"><div id="notice" class="hint" role="status"></div>
 <div id="head" class="grid head"></div></div><div id="list"></div>
 <footer id="legend"></footer>
-<p>In leads to the loading area. Out starts at the top. Counts cover verified connections to reported open runs, independent of lift status. Tap a lift for all selected levels.</p>
-<p>— means unconfirmed. Zero means no confirmed opening among matched, reported connections. Hours are local. Waits appear only when reported. Estimated ride times are hidden.</p>
+<p>● Open · ◯ Scheduled · Ⅱ Hold · − Closed · ◇ Scenic only. Amber timestamps are over two hours old. Times are local.</p>
+<p>In leads to the loading area. Out starts at the top. Counts cover verified connections to reported open runs, independent of lift status. The two hardest selected levels appear above. Tap for all selected levels.</p>
+<p>— means unconfirmed. Zero means no confirmed opening among matched, reported connections. Waits appear only when reported. Estimated ride times are hidden.</p>
 <div id="notes"></div></main>
 <script type="module">
-import {model,levels,summaryLevels} from './live.mjs';
+import {model,levels,summaryLevels} from './live.mjs?v=3';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -97,8 +108,9 @@ function controls(){
 }
 
 const local=n=>new Date(n).toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Toronto'});
-const short=s=>Number(s.slice(0,2))%12||12;
-const clock=s=>short(s)+s.slice(2);
+const clock=s=>(Number(s.slice(0,2))%12||12)+s.slice(2);
+const arrow=(id,label)=>'<svg class="dir" aria-hidden="true"><use href="#'+id+'"/></svg>'+label;
+const reportTime=(label,time,usable)=>usable?'<span class="'+(Date.now()-time>7200000?'warn':'')+'">'+label+' '+local(time)+'</span>':label+' —';
 function render(){
  if(!data)return;
  const state=model(data,feed),summary=summaryLevels(chosen);
@@ -106,11 +118,13 @@ function render(){
  const col=summary.length===1?'34px':'var(--pair)';
  document.body.style.setProperty('--cols',['minmax(0,1fr)',timeCol?'var(--hours)':'',waitCol?'var(--wait)':'',col,col].join(' '));
  const expanded=new Set([...document.querySelectorAll('details[open]')].map(x=>x.id));
- const stamp=state.valid?(feed.retrievedOnly?'Map retrieved '+local(feed.checked):
-  (state.liftFresh?'Lifts '+local(feed.liftTime):'Lift report stale or undated')+' · '+(state.trailFresh?'Trails '+local(feed.trailTime):'Trail report stale or undated')):busy?'Checking resort…':'Live report unavailable';
+ const stamp=!state.valid?(busy?'Checking resort…':'Live report unavailable'):
+  (feed.retrievedOnly?'Map retrieved '+local(feed.checked):
+    feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh):
+    reportTime('Lifts',feed.liftTime,state.liftFresh)+' · '+reportTime('Trails',feed.trailTime,state.trailFresh))+' ET';
  const legend=summary.map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ');
- $('notice').innerHTML=stamp+' ET<br>In / Out · '+legend+(chosen.size>2?' · Hardest two shown':'');
- $('head').innerHTML=['Lift',...(timeCol?['Hours']:[]),...(waitCol?['Wait']:[]),'In','Out'].map(h=>'<span>'+h+'</span>').join('');
+ $('notice').innerHTML='<span>'+stamp+'</span><span>'+legend+'</span>';
+ $('head').innerHTML=['Lift',...(timeCol?['Hours']:[]),...(waitCol?['Wait']:[]),arrow('up','In'),arrow('down','Out')].map(h=>'<span>'+h+'</span>').join('');
  const counts=(dir,title)=>'<span class="counts">'+summary.map(t=>{
   const n=dir.count(t);
   return '<span aria-label="'+title+' '+t+' '+(n??'unknown')+'" class="'+(n==null?'none':'c'+t)+'">'+(n??'—')+'</span>';
@@ -122,24 +136,29 @@ function render(){
  const areas=new Map();
  for(const row of state.rows){
   const {l,status,hours,wait,incoming,outgoing}=row;
-  const hoursText=hours?hours.map(clock).join('–'):'—';
+  const hoursText=({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'—');
+  const title=status==='Unknown'?'Unconfirmed':status;
   const spec=[types[l.type],l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
-  const html='<details id="row-'+l.id+'"><summary class="grid '+status.replace(' ','')+'"><span class="name"><i></i>'+icon(l.type)+'<span>'+esc(l.shortName)+'<span class="status">'+(status==='Unknown'?'Unconfirmed':status)+'</span></span></span>'+
+  const html='<details id="row-'+l.id+'"><summary class="grid '+status.replace(' ','')+'"><span class="name"><i role="img" aria-label="'+title+'" title="'+title+'"></i>'+icon(l.type)+'<span>'+esc(l.shortName)+'</span></span>'+
    (timeCol?'<span>'+hoursText+'</span>':'')+(waitCol?'<span>'+(wait==null?'—':wait+'m')+'</span>':'')+
-   counts(incoming,'In')+counts(outgoing,'Out')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong><p>'+spec+'</p>'+
+   counts(incoming,'In')+counts(outgoing,'Out')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+
    (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out'))+'</div></details>';
   if(!areas.has(l.area))areas.set(l.area,[]);
-  const rank=['Open','On hold','Delayed','Scheduled','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;
+  const rank=['Open','On hold','Delayed','Scheduled','Scenic Only','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;
   areas.get(l.area).push({status,rank,html});
  }
  $('list').innerHTML=[...areas].sort((a,b)=>Math.min(...a[1].map(x=>x.rank))-Math.min(...b[1].map(x=>x.rank))).map(([area,rows])=>{
   const known=rows.filter(r=>r.status!=='Unknown'),open=known.filter(r=>r.status==='Open').length;
-  const note=known.length===rows.length?open+'/'+rows.length+' open':known.length?open+' open · '+(rows.length-known.length)+' unknown':'No status';
+  const scheduled=known.filter(r=>r.status==='Scheduled').length;
+  const scenic=known.filter(r=>r.status==='Scenic Only').length;
+  const note=known.length?open+'/'+rows.length+' open'+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+' unknown':''):'No status';
   return '<h2>'+esc(area)+'<span>'+note+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(x=>x.html).join('');
  }).join('');
  for(const id of expanded)if($(id))$(id).open=true;
  $('legend').innerHTML=[...new Set(data.lifts.map(l=>l.type))].map(k=>'<span>'+icon(k)+' '+types[k]+'</span>').join('');
- $('notes').textContent='Partial map coverage · '+data.verifiedAt+(data.resort==='brighton'?' · Archived trail map':'')+(data.resort==='tremblant'?' · Provider supplies retrieval time only':'');
+ $('overview').textContent=state.valid?state.note:'';
+ $('notes').textContent='Partial map coverage · '+data.verifiedAt+(data.resort==='brighton'?' · Archived map':'')+(data.resort==='tremblant'&&feed?.source==='TELUS'?' · TELUS exclusions: '+state.excluded.filter(t=>t.restricted).length+' ski school, '+state.excluded.filter(t=>t.partial).length+' partial, '+state.excluded.filter(t=>t.level==='TerrainPark').length+' park.':'');
+
 }
 const inventory=new Map();
 async function fetchJSON(url){
@@ -151,7 +170,7 @@ async function load(){
  const id=resort.value,n=++req;
  if(data?.resort!==id){
   data=feed=null;$('report').removeAttribute('href');
-  for(const k of ['head','list','legend','notes'])$(k).replaceChildren();
+  for(const k of ['head','list','legend','notes','overview'])$(k).replaceChildren();
   $('notice').textContent='Loading lifts…';
  }
  busy=true;$('refresh').disabled=true;$('refresh').textContent='Checking…';save();
@@ -171,9 +190,9 @@ async function load(){
 }
 function tick(){
  if(document.hidden)return;
- if(!busy&&Date.now()-last>=300000)load();
+ if(!busy&&Date.now()-last>=300000){render();load()}
  else if(data)render();
 }
 resort.onchange=load;$('refresh').onclick=load;controls();load();
-document.addEventListener('visibilitychange',tick);setInterval(tick,60000);
+document.addEventListener('visibilitychange',tick);setInterval(tick,30000);
 </script></html>

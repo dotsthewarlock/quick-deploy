@@ -15,15 +15,35 @@ function index(rows,fields){
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
  const valid=feed?.resort===data.resort && fresh(feed.checked,now,10);
- const current=t=>valid&&fresh(t,now,120)&&localDay(t)===localDay(now);
+ const current=t=>valid&&Number.isFinite(t)&&t<=now+60000&&localDay(t)===localDay(now)&&localDay(feed.checked)===localDay(now);
  const liftFresh=!!current(feed?.liftTime),trailFresh=!!current(feed?.trailTime);
- const lifts=index(liftFresh?feed.lifts:[],['id','status','start','end','wait']);
- const trails=index(trailFresh?feed.trails:[],['status','level']);
+ const clock=new Date(now).toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const lifts=index(liftFresh?feed.lifts:[],['id','status','start','end','wait','night']);
+ const boyne=data.resort==='boyne';
+ // Evening sessions require a current-day extended lift schedule and an explicit night flag.
+ const ops=feed?.operations;
+ const evening=boyne&&clock>=(ops?.nightStart||'17:00');
+ const ended=boyne&&(ops?.status==='Closed'||clock>=(ops?.nightEnd||ops?.end||'21:00'));
+ const night=evening&&!ended&&ops?.status==='Open'&&clock<(ops.nightEnd||ops.end)&&[...lifts.values()].some(l=>l?.night==='Open'&&l.status!=='Scenic Only'&&l.start<=clock&&l.end>clock);
+ function session(record){
+  if(!record)return 'Unknown';
+  if(ended)return 'Closed';
+  if(['Scenic Only','On hold','Delayed'].includes(record.status))return record.status;
+  if(evening){
+   if(record.night==='Closed'||record.status==='Closed')return 'Closed';
+   if(!night||record.night!=='Open')return 'Unknown';
+  }
+  return record.status;
+ }
+ const trails=index(trailFresh?feed.trails:[],['status','level','night','restricted','partial']);
+ const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
  const rows=data.lifts.map(l=>{
   const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
   const candidate=keys.length===1?lifts.get(keys[0]):null;
   const live=candidate&&(!l.sourceId||candidate.id===l.sourceId)?candidate:null;
-  const status=live?.status||'Unknown';
+  let status=session(live);
+  if(status==='Open'&&live.start&&clock<live.start)status='Scheduled';
+  if(status==='Open'&&live.end&&clock>=live.end)status='Closed';
   const wait=status==='Open'&&fresh(feed.liftTime,now,10)&&Number.isFinite(live.wait)?live.wait:null;
   const hours=live?.start&&live.end&&live.start<live.end?[live.start,live.end]:null;
   function direction(edges){
@@ -32,12 +52,12 @@ export function model(data,feed,now=Date.now()){
     if(e.confidence!=='verified')continue;
     const t=data.trails[e.trail],record=trails.get(key(t.name));
     const level=record?.level??(data.resort==='tremblant'?t.level:null);
-    if(!record||!levels.includes(level)||!['Open','Closed'].includes(record.status)){
+    if(!record||!levels.includes(level)||record.restricted||record.partial||!['Open','Closed'].includes(session(record))){
      if(t.level)unknown.add(t.level);
      continue;
     }
     known.add(level);
-    if(record.status==='Open')open.push({name:record.name,level});
+    if(openTrail(record))open.push({name:record.name,level});
    }
    function count(level){
     const n=open.filter(t=>t.level===level).length;
@@ -47,5 +67,23 @@ export function model(data,feed,now=Date.now()){
   }
   return {l,status,wait,hours,incoming:direction(l.incoming),outgoing:direction(l.outgoing)};
  });
- return {rows,liftFresh,trailFresh,valid};
+ const n=status=>rows.filter(r=>r.status===status).length;
+ const parts=[];
+ if(night)parts.push('Night skiing');
+ if(liftFresh){
+  parts.push(n('Open')+' open');
+  if(n('Scheduled'))parts.push(n('Scheduled')+' scheduled');
+  if(n('Scenic Only'))parts.push(n('Scenic Only')+' scenic');
+  if(n('Unknown'))parts.push(n('Unknown')+' unconfirmed');
+ }
+ if(trailFresh&&(!evening||night)){
+  const records=[...trails.values()].filter(Boolean);
+  const publicRuns=records.filter(openTrail);
+  if(data.resort==='tremblant'){
+   parts.push(publicRuns.filter(t=>levels.includes(t.level)).length+' public runs');
+  }else parts.push(publicRuns.length+' trails open');
+ }
+ if(feed?.retrievedOnly)parts.push('Partial map · trail access unavailable');
+ const excluded=trailFresh?[...trails.values()].filter(t=>t&&(t.restricted||t.partial||t.level==='TerrainPark'&&openTrail(t))):[];
+ return {rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
