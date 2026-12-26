@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Lift preview · Ski Outlook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color-scheme:dark;background:#0d141b;color:#eef5fc;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:520px;margin:auto;padding:12px 12px 36px}header,.bar,.line,.name,footer,.counts{display:flex;align-items:center;gap:6px}
+header,.bar,footer{justify-content:space-between}header{color:#9cc6df;letter-spacing:1.6px;font-size:11px;font-weight:650;text-transform:uppercase}
+a{color:#9bd8ff;letter-spacing:0;text-transform:none;font-size:13px;display:inline-flex;align-items:center;min-height:40px}
+button,select{color:inherit;font:inherit;border:none;cursor:pointer;min-height:44px}select{font-weight:650;font-size:21px;background:#0d141b;max-width:58%;padding:0}
+button{background:#192630;border-radius:16px;font-size:13px;padding:0 10px}button[aria-pressed=true]{background:#274962;color:#d3edff;box-shadow:inset 0 0 0 1px #75b1d5}
+#demo[aria-pressed=true]{background:#49361d;color:#ffce86;box-shadow:none}
+.line{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:9px 0}
+.line button{display:flex;align-items:center;justify-content:center;gap:6px;padding:0}
+i{display:inline-block;width:9px;height:9px;background:#62dda2;border-radius:50%;flex:none}
+.Blue{background:#6bbdff;border-radius:1px}.Black,.DoubleBlack{background:#f0f4ff;border-radius:0;transform:rotate(45deg);width:8px;height:8px}
+.DoubleBlack{box-shadow:7px -7px #f0f4ff;margin-right:10px}
+small,p,footer,.head,.hint{font-size:12px;color:#acbfce;line-height:1.45}p{margin:6px 0}
+h2{margin:8px 0 0;padding:6px 9px;background:#1c2c39;border-radius:7px;color:#bcdef6;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+h2 span{font-size:12px;font-weight:400}
+.grid{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 77px 37px 37px 64px;text-align:center;font-size:13px}
+.grid.static{grid-template-columns:1fr 60px 90px}.pin{position:sticky;top:0;z-index:1;background:#0d141b;padding-top:4px}.head{font-size:12px;background:#0d141b;padding:7px 0;border-bottom:1px solid #30414f}
+.grid>:first-child{text-align:left}.name{min-width:0;gap:4px;font-weight:600}.name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+svg{width:22px;height:22px;color:#afcee7;flex:none;vertical-align:middle}summary{cursor:pointer;min-height:48px;list-style:none}summary::-webkit-details-marker{display:none}
+details{border-bottom:1px solid #283947}details[open]{background:#131f2a}
+.counts{justify-content:center;gap:5px}.counts span{display:inline-flex;align-items:center;gap:3px}
+.counts.many{display:grid;grid-template-columns:repeat(2,auto);gap:2px 5px;font-size:12px}
+.hold{color:#ffca80}.hold .name i{background:linear-gradient(90deg,#ffca80 35%,transparent 35% 65%,#ffca80 65%);border-radius:0}
+.closed{color:#efaca5}.closed .name i{background:#efaca5;height:3px;border-radius:1px}
+.info{padding:0 9px 12px;line-height:1.6;font-size:13px}.info i{margin:0 4px}.info b{color:#a9d9fb}.info p{margin:3px 0 8px}
+footer{margin:16px 0;flex-wrap:wrap}.warn{color:#ffcb84}
+@media(max-width:370px){main{padding-inline:6px}.grid{grid-template-columns:minmax(0,1fr) 65px 32px 32px 56px;font-size:12px}.name{gap:2px}svg{width:18px}.counts{gap:3px}.line button{font-size:12px}select{font-size:18px}.counts.many{gap:2px 3px;font-size:11px}}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="ski-chair" viewBox="0 0 24 24">
+<g stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6 22 2M12 4v4l-6 3v6q0 3 3 3h10M6 15h13v3M10 16v3m5-3v3"/>
+</g></symbol>
+<symbol id="ski-express" viewBox="0 0 24 24">
+<use href="#ski-chair" width="24" height="24"/>
+<path d="m15 7 2.5 2.5L15 12m5-5 2.5 2.5L20 12" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</symbol>
+<symbol id="ski-gondola" viewBox="0 0 24 24">
+<g stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6 22 2M12 4v4M4 16h16M12 8v8"/>
+<rect x="4" y="8" width="16" height="13" rx="4"/>
+</g></symbol>
+</defs>
+<symbol id="ski-tow" viewBox="0 0 24 24"><path d="M2 7 22 2M12 5v13m-6-2 6 3 6-3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="ski-carpet" viewBox="0 0 24 24"><path d="M3 16 21 7M3 20l18-9M5 15l2 3m3-5 2 3m3-6 2 3" fill="none" stroke="currentColor" stroke-width="2"/></symbol></svg>
+<main>
+<header>Ski Outlook · Preview<a id="report" target="_blank" rel="noopener">Resort report</a></header>
+<div class="bar"><select id="resort" aria-label="Resort"><option value="tremblant">Tremblant</option><option value="stowe">Stowe</option><option value="brighton">Mt. Brighton</option><option value="boyne">Boyne Mountain</option></select>
+<button id="demo" aria-pressed="true">Sample data ✓</button></div>
+<div id="filters" class="line" aria-label="Matching runs"></div>
+<div class="pin"><div id="notice" class="hint" role="status"></div>
+<div id="head" class="grid head"></div></div><div id="list"></div>
+<footer id="legend"></footer>
+<p>Matches count mapped exits at the lift top for your selected levels. Run openings and current access are unconfirmed. Tap a lift for incoming runs and return routes.</p>
+<div id="notes"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),levels=['Green','Blue','Black','DoubleBlack'],url=new URL(location.href);
+const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
+const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
+const chosen=new Set(levels.filter(l=>(url.searchParams.get('levels')??'green,blue').split(',').includes(l.toLowerCase())));
+if(!chosen.size)levels.forEach(l=>chosen.add(l));
+let demo=url.searchParams.get('demo')!=='0',data,req=0;
+const resort=$('resort');
+if([...resort.options].some(o=>o.value===url.searchParams.get('resort')))resort.value=url.searchParams.get('resort');
+function save(){
+ url.searchParams.set('resort',resort.value);
+ url.searchParams.set('levels',[...chosen].join(',').toLowerCase());
+ url.searchParams.set('demo',Number(demo));history.replaceState(null,'',url);
+}
+function controls(){
+ $('demo').textContent=demo?'Sample data ✓':'Sample data';
+ $('demo').setAttribute('aria-pressed',demo);
+ $('filters').innerHTML=levels.map((l,i)=>'<button aria-label="'+(i===3?'Double black':l)+'" aria-pressed="'+chosen.has(l)+'">'+dot(l)+labels[i]+'</button>').join('');
+ [...$('filters').children].forEach((b,i)=>b.onclick=()=>{
+ const l=levels[i];if(chosen.has(l))chosen.delete(l);else chosen.add(l);
+ if(!chosen.size)levels.forEach(x=>chosen.add(x));
+ render();$('filters').children[i].focus({preventScroll:true});
+ });
+}
+function draw(l,index){
+ const selected=e=>chosen.has(data.trails[e.trail].level);
+ const out=l.outgoing.filter(e=>e.confidence==='verified'&&selected(e));
+ const groups=levels.map(t=>[t,out.filter(e=>data.trails[e.trail].level===t).length]).filter(x=>x[1]);
+ const state=demo?(index===2?'hold':index===5?'closed':'open'):'';
+ const time=state==='hold'?'On hold':state==='closed'?'Closed':index%2?'9:00–3:30':'8:30–4:00';
+ const wait=state==='open'?[4,2,5,8,3,6][index%6]+'m':'—';
+ const ride=l.rideSec==null?'—':l.rideSec<60?l.rideSec+'s':Math.round(l.rideSec/60)+'m';
+ const counts=groups.map(([t,n])=>'<span>'+dot(t)+n+'</span>').join('')||'—';
+ const trails=edges=>edges.filter(selected).map(e=>dot(data.trails[e.trail].level)+esc(data.trails[e.trail].name)+(e.confidence==='inferred'?' (inferred)':'')).join(' · ')||'—';
+ const paths=data.routes.filter(r=>r.start===l.id&&r.confidence==='verified'&&r.path.every(k=>chosen.has(data.trails[k].level)));
+ const routes=paths.map(r=>'<div><b>'+(r.end===l.id?'Return':'To '+esc(data.lifts.find(x=>x.id===r.end).name))+'</b> '+r.path.map(k=>dot(data.trails[k].level)+esc(data.trails[k].name)).join(' → ')+'</div>').join('');
+ const info=[types[l.type],l.capacity&&l.capacity+' seats',l.rideSec&&'~'+Math.floor(l.rideSec/60)+'m '+l.rideSec%60+'s ride',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
+ return {state,rank:(state==='closed'?200:state==='hold'?100:0)-out.length,html:
+ '<details id="row-'+l.id+'"><summary class="grid '+(demo?'':'static ')+state+'"><span class="name">'+(demo?'<i role="img" aria-label="'+state+'"></i>':'')+icon(l.type)+'<span>'+esc(l.shortName)+'</span></span>'+
+ (demo?'<span>'+time+'</span>':'')+'<span>'+ride+'</span>'+(demo?'<span>'+wait+'</span>':'')+'<span class="counts '+(groups.length>2?'many':'')+'">'+counts+'</span></summary>'+
+ '<div class="info"><strong>'+esc(l.name)+'</strong><p>'+info+'</p>'+
+ (l.role==='transport'?'Transfer only':'<div><b>Out</b> '+trails(l.outgoing)+'</div><div><b>In</b> '+trails(l.incoming)+'</div>'+(routes||'<small>No confirmed route for this selection.</small>'))+
+ (l.match==='map'?'<p class="warn">Lift identity pending provider confirmation.</p>':'')+'</div></details>'};
+}
+function render(){
+ save();controls();if(!data)return;
+ const expanded=new Set([...document.querySelectorAll('details[open]')].map(x=>x.id));
+ $('notice').innerHTML=(demo?'<span class="warn">Sample status, hours and waits · No live data</span>':'Map only · Operations hidden')+'<br>'+data.lifts.length+' lifts · Estimated rides · Mapped exits';
+ $('head').className='grid head'+(demo?'':' static');
+ $('head').innerHTML=(demo?['Lift','Hours','Ride','Wait','Matches']:['Lift','Ride','Matches']).map(h=>'<span>'+h+'</span>').join('');
+ const areas=new Map();
+ data.lifts.forEach((l,i)=>{if(!areas.has(l.area))areas.set(l.area,[]);areas.get(l.area).push(draw(l,i))});
+ $('list').innerHTML=[...areas].map(([area,rows])=>'<h2>'+esc(area)+'<span>'+(demo?rows.filter(r=>r.state==='open').length+'/'+rows.length+' open':rows.length)+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(r=>r.html).join('')).join('');
+ for(const id of expanded)if($(id))$(id).open=true;
+ $('legend').innerHTML=[...new Set(data.lifts.map(l=>l.type))].map(k=>'<span>'+icon(k)+' '+types[k]+'</span>').join('');
+ $('notes').innerHTML='<p>Map review · '+data.verifiedAt+' · '+data.provider.observed.length+'/'+data.lifts.length+' lift names matched</p>'+data.gaps.map(s=>'<p>'+esc(s)+'</p>').join('');
+}
+async function load(){
+ const n=++req;data=null;controls();$('report').removeAttribute('href');
+ for(const id of ['head','list','legend','notes'])$(id).replaceChildren();
+ $('notice').textContent='Loading lifts…';
+ try{
+ const r=await fetch('../data/lifts/'+resort.value+'.json');
+ if(!r.ok)throw Error();
+ const temp=await r.json();if(n!==req)return;
+ if(temp.resort!==resort.value)throw Error();
+ data=temp;$('report').href=data.sources.report;render();
+ }catch{if(n===req)$('notice').textContent='Lift data unavailable. Reload to retry.'}
+}
+resort.onchange=load;$('demo').onclick=()=>{demo=!demo;render()};load();
+</script></html>
