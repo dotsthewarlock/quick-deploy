@@ -8,7 +8,6 @@ header,.bar,footer{justify-content:space-between}header{color:#9cc6df;letter-spa
 a{color:#9bd8ff;letter-spacing:0;text-transform:none;font-size:13px;display:inline-flex;align-items:center;min-height:40px}
 button,select{color:inherit;font:inherit;border:none;cursor:pointer;min-height:44px}select{font-weight:650;font-size:21px;background:#0d141b;max-width:58%;padding:0}
 button{background:#192630;border-radius:16px;font-size:13px;padding:0 10px}button[aria-pressed=true]{background:#274962;color:#d3edff;box-shadow:inset 0 0 0 1px #75b1d5}
-#demo[aria-pressed=true]{background:#49361d;color:#ffce86;box-shadow:none}
 .line{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:9px 0}
 .line button{display:flex;align-items:center;justify-content:center;gap:6px;padding:0}
 i{display:inline-block;width:9px;height:9px;background:#62dda2;border-radius:50%;flex:none}
@@ -17,18 +16,28 @@ i{display:inline-block;width:9px;height:9px;background:#62dda2;border-radius:50%
 small,p,footer,.head,.hint{font-size:12px;color:#acbfce;line-height:1.45}p{margin:6px 0}
 h2{margin:8px 0 0;padding:6px 9px;background:#1c2c39;border-radius:7px;color:#bcdef6;font-size:14px;display:flex;justify-content:space-between;align-items:center}
 h2 span{font-size:12px;font-weight:400}
-.grid{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 77px 37px 37px 64px;text-align:center;font-size:13px}
-.grid.static{grid-template-columns:1fr 60px 90px}.pin{position:sticky;top:0;z-index:1;background:#0d141b;padding-top:4px}.head{font-size:12px;background:#0d141b;padding:7px 0;border-bottom:1px solid #30414f}
+.grid{display:grid;align-items:center;text-align:center;font-size:13px}
+.pin{position:sticky;top:0;z-index:1;background:#0d141b;padding-top:4px}.head{font-size:12px;background:#0d141b;padding:7px 0;border-bottom:1px solid #30414f}
 .grid>:first-child{text-align:left}.name{min-width:0;gap:4px;font-weight:600}.name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 svg{width:22px;height:22px;color:#afcee7;flex:none;vertical-align:middle}summary{cursor:pointer;min-height:48px;list-style:none}summary::-webkit-details-marker{display:none}
 details{border-bottom:1px solid #283947}details[open]{background:#131f2a}
 .counts{justify-content:center;gap:5px}.counts span{display:inline-flex;align-items:center;gap:3px}
-.counts.many{display:grid;grid-template-columns:repeat(2,auto);gap:2px 5px;font-size:12px}
+
 .hold{color:#ffca80}.hold .name i{background:linear-gradient(90deg,#ffca80 35%,transparent 35% 65%,#ffca80 65%);border-radius:0}
 .closed{color:#efaca5}.closed .name i{background:#efaca5;height:3px;border-radius:1px}
 .info{padding:0 9px 12px;line-height:1.6;font-size:13px}.info i{margin:0 4px}.info b{color:#a9d9fb}.info p{margin:3px 0 8px}
 footer{margin:16px 0;flex-wrap:wrap}.warn{color:#ffcb84}
-@media(max-width:370px){main{padding-inline:6px}.grid{grid-template-columns:minmax(0,1fr) 65px 32px 32px 56px;font-size:12px}.name{gap:2px}svg{width:18px}.counts{gap:3px}.line button{font-size:12px}select{font-size:18px}.counts.many{gap:2px 3px;font-size:11px}}
+@media(max-width:370px){main{padding-inline:6px}.grid{font-size:12px}.name{gap:2px}svg{width:18px}.counts{gap:3px}.line button{font-size:12px}select{font-size:18px}}
+body{--hours:79px;--wait:37px;--pair:56px}
+.grid{grid-template-columns:var(--cols)}.counts{gap:0;font-weight:650;font-size:14px}.counts span{justify-content:center;min-width:22px}
+.cGreen{color:#67e7af}.cBlue{color:#78bdff}.cBlack{color:#f1f2f6}.cDoubleBlack{color:#ffbd62}
+i.DoubleBlack{background:#ffbd62;box-shadow:7px -7px #ffbd62}
+.none{color:#8293a1;font-weight:400}.Unknown .name i{background:none;border:1px solid #92a6b8}
+.Scheduled .name i{background:#98b4d0;border-radius:1px}.Onhold .name i,.Delayed .name i{background:#ffbc59;border-radius:1px}
+.Closed .name i{background:#e59090;height:3px}.status{display:block;font-size:11px;line-height:15px;color:#aebfce;font-weight:400}
+.name span{display:block}.name>span{min-width:0}.Open .status{color:#79ddb3}.Onhold .status,.Delayed .status{color:#ffbc59}
+#refresh:disabled{opacity:.6}.info p{margin-bottom:5px}.info .group{margin:5px 0}
+@media(max-width:370px){body{--hours:67px;--pair:46px;--wait:30px}.counts span{min-width:20px}.counts{font-size:13px}}
 </style>
 <svg style="display:none" aria-hidden="true"><defs>
 <symbol id="ski-chair" viewBox="0 0 24 24">
@@ -50,85 +59,121 @@ footer{margin:16px 0;flex-wrap:wrap}.warn{color:#ffcb84}
 <main>
 <header>Ski Outlook · Preview<a id="report" target="_blank" rel="noopener">Resort report</a></header>
 <div class="bar"><select id="resort" aria-label="Resort"><option value="tremblant">Tremblant</option><option value="stowe">Stowe</option><option value="brighton">Mt. Brighton</option><option value="boyne">Boyne Mountain</option></select>
-<button id="demo" aria-pressed="true">Sample data ✓</button></div>
+<button id="refresh">Refresh</button></div>
 <div id="filters" class="line" aria-label="Matching runs"></div>
 <div class="pin"><div id="notice" class="hint" role="status"></div>
 <div id="head" class="grid head"></div></div><div id="list"></div>
 <footer id="legend"></footer>
-<p>Matches count mapped exits at the lift top for your selected levels. Run openings and current access are unconfirmed. Tap a lift for incoming runs and return routes.</p>
-<div id="notes"></div>
-</main>
-<script>
-'use strict';
-const $=id=>document.getElementById(id),levels=['Green','Blue','Black','DoubleBlack'],url=new URL(location.href);
+<p>In leads to the loading area. Out starts at the top. Counts cover verified connections to reported open runs, independent of lift status. Tap a lift for all selected levels.</p>
+<p>— means unconfirmed. Zero means no confirmed opening among matched, reported connections. Hours are local. Waits appear only when reported. Estimated ride times are hidden.</p>
+<div id="notes"></div></main>
+<script type="module">
+import {model,levels,summaryLevels} from './live.mjs';
+const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
+const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
 const chosen=new Set(levels.filter(l=>(url.searchParams.get('levels')??'green,blue').split(',').includes(l.toLowerCase())));
 if(!chosen.size)levels.forEach(l=>chosen.add(l));
-let demo=url.searchParams.get('demo')!=='0',data,req=0;
+let data,feed,req=0,busy=false,last=0;
 const resort=$('resort');
 if([...resort.options].some(o=>o.value===url.searchParams.get('resort')))resort.value=url.searchParams.get('resort');
 function save(){
  url.searchParams.set('resort',resort.value);
  url.searchParams.set('levels',[...chosen].join(',').toLowerCase());
- url.searchParams.set('demo',Number(demo));history.replaceState(null,'',url);
+ url.searchParams.delete('demo');history.replaceState(null,'',url);
 }
 function controls(){
- $('demo').textContent=demo?'Sample data ✓':'Sample data';
- $('demo').setAttribute('aria-pressed',demo);
+
+
  $('filters').innerHTML=levels.map((l,i)=>'<button aria-label="'+(i===3?'Double black':l)+'" aria-pressed="'+chosen.has(l)+'">'+dot(l)+labels[i]+'</button>').join('');
  [...$('filters').children].forEach((b,i)=>b.onclick=()=>{
  const l=levels[i];if(chosen.has(l))chosen.delete(l);else chosen.add(l);
  if(!chosen.size)levels.forEach(x=>chosen.add(x));
- render();$('filters').children[i].focus({preventScroll:true});
+ save();controls();render();$('filters').children[i].focus({preventScroll:true});
  });
 }
-function draw(l,index){
- const selected=e=>chosen.has(data.trails[e.trail].level);
- const out=l.outgoing.filter(e=>e.confidence==='verified'&&selected(e));
- const groups=levels.map(t=>[t,out.filter(e=>data.trails[e.trail].level===t).length]).filter(x=>x[1]);
- const state=demo?(index===2?'hold':index===5?'closed':'open'):'';
- const time=state==='hold'?'On hold':state==='closed'?'Closed':index%2?'9:00–3:30':'8:30–4:00';
- const wait=state==='open'?[4,2,5,8,3,6][index%6]+'m':'—';
- const ride=l.rideSec==null?'—':l.rideSec<60?l.rideSec+'s':Math.round(l.rideSec/60)+'m';
- const counts=groups.map(([t,n])=>'<span>'+dot(t)+n+'</span>').join('')||'—';
- const trails=edges=>edges.filter(selected).map(e=>dot(data.trails[e.trail].level)+esc(data.trails[e.trail].name)+(e.confidence==='inferred'?' (inferred)':'')).join(' · ')||'—';
- const paths=data.routes.filter(r=>r.start===l.id&&r.confidence==='verified'&&r.path.every(k=>chosen.has(data.trails[k].level)));
- const routes=paths.map(r=>'<div><b>'+(r.end===l.id?'Return':'To '+esc(data.lifts.find(x=>x.id===r.end).name))+'</b> '+r.path.map(k=>dot(data.trails[k].level)+esc(data.trails[k].name)).join(' → ')+'</div>').join('');
- const info=[types[l.type],l.capacity&&l.capacity+' seats',l.rideSec&&'~'+Math.floor(l.rideSec/60)+'m '+l.rideSec%60+'s ride',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
- return {state,rank:(state==='closed'?200:state==='hold'?100:0)-out.length,html:
- '<details id="row-'+l.id+'"><summary class="grid '+(demo?'':'static ')+state+'"><span class="name">'+(demo?'<i role="img" aria-label="'+state+'"></i>':'')+icon(l.type)+'<span>'+esc(l.shortName)+'</span></span>'+
- (demo?'<span>'+time+'</span>':'')+'<span>'+ride+'</span>'+(demo?'<span>'+wait+'</span>':'')+'<span class="counts '+(groups.length>2?'many':'')+'">'+counts+'</span></summary>'+
- '<div class="info"><strong>'+esc(l.name)+'</strong><p>'+info+'</p>'+
- (l.role==='transport'?'Transfer only':'<div><b>Out</b> '+trails(l.outgoing)+'</div><div><b>In</b> '+trails(l.incoming)+'</div>'+(routes||'<small>No confirmed route for this selection.</small>'))+
- (l.match==='map'?'<p class="warn">Lift identity pending provider confirmation.</p>':'')+'</div></details>'};
-}
+
+const local=n=>new Date(n).toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Toronto'});
+const short=s=>Number(s.slice(0,2))%12||12;
+const clock=s=>short(s)+s.slice(2);
 function render(){
- save();controls();if(!data)return;
+ if(!data)return;
+ const state=model(data,feed),summary=summaryLevels(chosen);
+ const timeCol=state.rows.some(r=>r.hours),waitCol=state.rows.some(r=>r.wait!=null);
+ const col=summary.length===1?'34px':'var(--pair)';
+ document.body.style.setProperty('--cols',['minmax(0,1fr)',timeCol?'var(--hours)':'',waitCol?'var(--wait)':'',col,col].join(' '));
  const expanded=new Set([...document.querySelectorAll('details[open]')].map(x=>x.id));
- $('notice').innerHTML=(demo?'<span class="warn">Sample status, hours and waits · No live data</span>':'Map only · Operations hidden')+'<br>'+data.lifts.length+' lifts · Estimated rides · Mapped exits';
- $('head').className='grid head'+(demo?'':' static');
- $('head').innerHTML=(demo?['Lift','Hours','Ride','Wait','Matches']:['Lift','Ride','Matches']).map(h=>'<span>'+h+'</span>').join('');
+ const stamp=state.valid?(feed.retrievedOnly?'Map retrieved '+local(feed.checked):
+  (state.liftFresh?'Lifts '+local(feed.liftTime):'Lift report stale or undated')+' · '+(state.trailFresh?'Trails '+local(feed.trailTime):'Trail report stale or undated')):busy?'Checking resort…':'Live report unavailable';
+ const legend=summary.map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ');
+ $('notice').innerHTML=stamp+' ET<br>In / Out · '+legend+(chosen.size>2?' · Hardest two shown':'');
+ $('head').innerHTML=['Lift',...(timeCol?['Hours']:[]),...(waitCol?['Wait']:[]),'In','Out'].map(h=>'<span>'+h+'</span>').join('');
+ const counts=(dir,title)=>'<span class="counts">'+summary.map(t=>{
+  const n=dir.count(t);
+  return '<span aria-label="'+title+' '+t+' '+(n??'unknown')+'" class="'+(n==null?'none':'c'+t)+'">'+(n??'—')+'</span>';
+ }).join('')+'</span>';
+ function list(dir,label){
+  const names=levels.filter(t=>chosen.has(t)).flatMap(t=>dir.open.filter(x=>x.level===t)).map(t=>'<span class="c'+t.level+'">'+esc(t.name)+'</span>');
+  return '<div class="group"><b>'+label+'</b> '+(names.join(' · ')||'—')+'</div>';
+ }
  const areas=new Map();
- data.lifts.forEach((l,i)=>{if(!areas.has(l.area))areas.set(l.area,[]);areas.get(l.area).push(draw(l,i))});
- $('list').innerHTML=[...areas].map(([area,rows])=>'<h2>'+esc(area)+'<span>'+(demo?rows.filter(r=>r.state==='open').length+'/'+rows.length+' open':rows.length)+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(r=>r.html).join('')).join('');
+ for(const row of state.rows){
+  const {l,status,hours,wait,incoming,outgoing}=row;
+  const hoursText=hours?hours.map(clock).join('–'):'—';
+  const spec=[types[l.type],l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
+  const html='<details id="row-'+l.id+'"><summary class="grid '+status.replace(' ','')+'"><span class="name"><i></i>'+icon(l.type)+'<span>'+esc(l.shortName)+'<span class="status">'+(status==='Unknown'?'Unconfirmed':status)+'</span></span></span>'+
+   (timeCol?'<span>'+hoursText+'</span>':'')+(waitCol?'<span>'+(wait==null?'—':wait+'m')+'</span>':'')+
+   counts(incoming,'In')+counts(outgoing,'Out')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong><p>'+spec+'</p>'+
+   (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out'))+'</div></details>';
+  if(!areas.has(l.area))areas.set(l.area,[]);
+  const rank=['Open','On hold','Delayed','Scheduled','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;
+  areas.get(l.area).push({status,rank,html});
+ }
+ $('list').innerHTML=[...areas].sort((a,b)=>Math.min(...a[1].map(x=>x.rank))-Math.min(...b[1].map(x=>x.rank))).map(([area,rows])=>{
+  const known=rows.filter(r=>r.status!=='Unknown'),open=known.filter(r=>r.status==='Open').length;
+  const note=known.length===rows.length?open+'/'+rows.length+' open':known.length?open+' open · '+(rows.length-known.length)+' unknown':'No status';
+  return '<h2>'+esc(area)+'<span>'+note+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(x=>x.html).join('');
+ }).join('');
  for(const id of expanded)if($(id))$(id).open=true;
  $('legend').innerHTML=[...new Set(data.lifts.map(l=>l.type))].map(k=>'<span>'+icon(k)+' '+types[k]+'</span>').join('');
- $('notes').innerHTML='<p>Map review · '+data.verifiedAt+' · '+data.provider.observed.length+'/'+data.lifts.length+' lift names matched</p>'+data.gaps.map(s=>'<p>'+esc(s)+'</p>').join('');
+ $('notes').textContent='Partial map coverage · '+data.verifiedAt+(data.resort==='brighton'?' · Archived trail map':'')+(data.resort==='tremblant'?' · Provider supplies retrieval time only':'');
+}
+const inventory=new Map();
+async function fetchJSON(url){
+ const r=await fetch(url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(18000)});
+ if(!r.ok)throw Error('Report unavailable');
+ return r.json();
 }
 async function load(){
- const n=++req;data=null;controls();$('report').removeAttribute('href');
- for(const id of ['head','list','legend','notes'])$(id).replaceChildren();
- $('notice').textContent='Loading lifts…';
+ const id=resort.value,n=++req;
+ if(data?.resort!==id){
+  data=feed=null;$('report').removeAttribute('href');
+  for(const k of ['head','list','legend','notes'])$(k).replaceChildren();
+  $('notice').textContent='Loading lifts…';
+ }
+ busy=true;$('refresh').disabled=true;$('refresh').textContent='Checking…';save();
  try{
- const r=await fetch('../data/lifts/'+resort.value+'.json');
- if(!r.ok)throw Error();
- const temp=await r.json();if(n!==req)return;
- if(temp.resort!==resort.value)throw Error();
- data=temp;$('report').href=data.sources.report;render();
- }catch{if(n===req)$('notice').textContent='Lift data unavailable. Reload to retry.'}
+  const live=fetchJSON(api+id).catch(()=>null);
+  const temp=inventory.get(id)||await fetchJSON('../data/lifts/'+id+'.json');
+  if(n!==req)return;
+  if(temp.resort!==id)throw Error();
+  inventory.set(id,temp);data=temp;$('report').href=temp.sources.report;render();
+  const result=await live;
+  if(n!==req)return;
+  feed=result&&Array.isArray(result.lifts)&&Array.isArray(result.trails)?result:null;
+ }catch{if(n===req){feed=null;$('notice').textContent='Inventory unavailable. Refresh to retry.'}}
+ finally{
+  if(n===req){busy=false;last=Date.now();$('refresh').disabled=false;$('refresh').textContent='Refresh';render()}
+ }
 }
-resort.onchange=load;$('demo').onclick=()=>{demo=!demo;render()};load();
+function tick(){
+ if(document.hidden)return;
+ if(!busy&&Date.now()-last>=300000)load();
+ else if(data)render();
+}
+resort.onchange=load;$('refresh').onclick=load;controls();load();
+document.addEventListener('visibilitychange',tick);setInterval(tick,60000);
 </script></html>
