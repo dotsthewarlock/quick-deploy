@@ -1,0 +1,884 @@
+{
+  "resort": "stowe",
+  "verifiedAt": "2026-12-26",
+  "sources": {
+    "report": "https://www.stowe.com/the-mountain/mountain-conditions/terrain-and-lift-status",
+    "map": "https://www.stowe.com/-/aemasset/sitecore/stowe/maps/winter-2025-2026/20251014_ST_winter-trail_map_001.pdf",
+    "guide": "https://spruce-peak-guide.pages.dev/api/stowe",
+    "crosswalk": "https://github.com/dotsthewarlock/quick-deploy/blob/2c3d410f105fef14bb758986ee0664f8bd152a2f/ski-outlook/index.html",
+    "ratings": "https://www.zrankings.com/ski-resorts/stowe/runs"
+  },
+  "provider": {
+    "name": "Spruce Peak guide / Vail",
+    "reportedTotal": 12,
+    "observed": [
+      "Over Easy Gondola",
+      "FourRunner Quad",
+      "Sunrise Lift",
+      "Fletcher's Lookout",
+      "Mansfield Gondola",
+      "Toll House Double",
+      "Sensation Quad",
+      "Sunny Spruce Quad",
+      "Adventure Triple",
+      "Meadows Quad",
+      "Adventure Carpet",
+      "Meadows Carpet"
+    ]
+  },
+  "lifts": [
+    {
+      "id": "over-easy",
+      "sourceId": 3976,
+      "name": "Over Easy Gondola",
+      "shortName": "Over Easy",
+      "aliases": [],
+      "area": "Transfer",
+      "type": "gondola",
+      "capacity": 6,
+      "rideSec": 120,
+      "lengthM": 452,
+      "verticalM": 5,
+      "role": "transport",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94024/",
+      "incoming": [],
+      "outgoing": []
+    },
+    {
+      "id": "fourrunner",
+      "sourceId": 3977,
+      "name": "FourRunner Quad",
+      "shortName": "FourRunner",
+      "aliases": [],
+      "area": "Mansfield",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 390,
+      "lengthM": 1790,
+      "verticalM": 624,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94026/",
+      "incoming": [
+        {
+          "trail": "lower-liftline",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "ridgeview",
+          "confidence": "verified"
+        },
+        {
+          "trail": "lord-loop",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "upper-liftline",
+          "confidence": "verified"
+        },
+        {
+          "trail": "upper-goat",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "upper-nosedive",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "bypass",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "lookout",
+      "sourceId": 3978,
+      "name": "Fletcher's Lookout",
+      "shortName": "Lookout",
+      "aliases": [],
+      "area": "Mansfield",
+      "type": "chair",
+      "capacity": 2,
+      "rideSec": 900,
+      "lengthM": 1627,
+      "verticalM": 533,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l97025/",
+      "incoming": [],
+      "outgoing": [
+        {
+          "trail": "lookout-loop",
+          "confidence": "verified"
+        },
+        {
+          "trail": "upper-lord",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "upper-starr",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "sunrise",
+      "sourceId": 3979,
+      "name": "Sunrise Lift",
+      "shortName": "Sunrise",
+      "aliases": [],
+      "area": "Mansfield",
+      "type": "express",
+      "capacity": 6,
+      "rideSec": 300,
+      "lengthM": 1364,
+      "verticalM": 370,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l109849/",
+      "incoming": [
+        {
+          "trail": "lower-lord",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "lower-north-slope",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "lower-lord",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "north-slope",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "maiden-lane",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "hacketts-highway",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "mansfield",
+      "sourceId": 3998,
+      "name": "Mansfield Gondola",
+      "shortName": "Mansfield",
+      "aliases": [],
+      "area": "Mansfield",
+      "type": "gondola",
+      "capacity": 8,
+      "rideSec": 510,
+      "lengthM": 2336,
+      "verticalM": 640,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94025/",
+      "incoming": [
+        {
+          "trail": "lower-perry-merrill",
+          "confidence": "verified"
+        },
+        {
+          "trail": "lower-gondolier",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "upper-perry-merrill",
+          "confidence": "verified"
+        },
+        {
+          "trail": "upper-gondolier",
+          "confidence": "verified"
+        },
+        {
+          "trail": "switchback",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "toll",
+      "sourceId": 4012,
+      "name": "Toll House Double",
+      "shortName": "Toll House",
+      "aliases": [],
+      "area": "Toll House",
+      "type": "chair",
+      "capacity": 2,
+      "rideSec": 1080,
+      "lengthM": 1943,
+      "verticalM": 272,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l97027/",
+      "incoming": [
+        {
+          "trail": "easy-mile",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "easy-mile",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "sensation",
+      "sourceId": 4046,
+      "name": "Sensation Quad",
+      "shortName": "Sensation",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 390,
+      "lengthM": 1795,
+      "verticalM": 442,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94023/",
+      "incoming": [
+        {
+          "trail": "lower-sterling",
+          "confidence": "verified"
+        },
+        {
+          "trail": "lower-main-street",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "upper-sterling",
+          "confidence": "verified"
+        },
+        {
+          "trail": "upper-smugglers",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "upper-main-street",
+          "confidence": "verified"
+        },
+        {
+          "trail": "spruce-line",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "sunny",
+      "sourceId": 4047,
+      "name": "Sunny Spruce Quad",
+      "shortName": "Sunny Spruce",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 250,
+      "lengthM": 1149,
+      "verticalM": 264,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94021/",
+      "incoming": [
+        {
+          "trail": "lower-west-run",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ridge-run",
+          "confidence": "verified"
+        },
+        {
+          "trail": "side-street",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "west-run",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ridge-run",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "side-street",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "freddies-chute",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "adventure",
+      "sourceId": 4048,
+      "name": "Adventure Triple",
+      "shortName": "Adventure",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": 330,
+      "lengthM": 299,
+      "verticalM": 39,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l94022/",
+      "incoming": [
+        {
+          "trail": "inspiration",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "inspiration",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "meadows",
+      "sourceId": 4049,
+      "name": "Meadows Quad",
+      "shortName": "Meadows",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 310,
+      "lengthM": 564,
+      "verticalM": 131,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l102593/",
+      "incoming": [
+        {
+          "trail": "meadows",
+          "confidence": "verified"
+        },
+        {
+          "trail": "competition-hill",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "catwalk",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "meadows",
+          "confidence": "verified"
+        },
+        {
+          "trail": "upper-meadows",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "competition-hill",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "adventure-mat",
+      "sourceId": 4050,
+      "name": "Adventure Carpet",
+      "shortName": "Adv. Carpet",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 60,
+      "lengthM": 45,
+      "verticalM": null,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l110301/",
+      "incoming": [],
+      "outgoing": []
+    },
+    {
+      "id": "meadows-mat",
+      "sourceId": 4051,
+      "name": "Meadows Carpet",
+      "shortName": "Mdw. Carpet",
+      "aliases": [],
+      "area": "Spruce Peak",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 50,
+      "lengthM": 39,
+      "verticalM": null,
+      "role": "ski",
+      "match": "crosswalk",
+      "spec": "https://www.skiresort.com/en/ski-resort/stowe/ski-lifts/l110302/",
+      "incoming": [],
+      "outgoing": []
+    }
+  ],
+  "trails": {
+    "ridgeview": {
+      "name": "Ridgeview",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lord-loop": {
+      "name": "Lord Loop",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-liftline": {
+      "name": "Upper Liftline",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "liftline": {
+      "name": "Liftline",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "upper-goat": {
+      "name": "Upper Goat",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "upper-nosedive": {
+      "name": "Upper Nosedive",
+      "level": "Black",
+      "source": "map"
+    },
+    "bypass": {
+      "name": "Bypass",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "lookout-loop": {
+      "name": "Lookout Loop",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-lord": {
+      "name": "Upper Lord",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lord": {
+      "name": "Lord",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-starr": {
+      "name": "Upper Starr",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "lower-lord": {
+      "name": "Lower Lord",
+      "level": "Green",
+      "source": "map"
+    },
+    "north-slope": {
+      "name": "North Slope",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-north-slope": {
+      "name": "Lower North Slope",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-liftline": {
+      "name": "Lower Liftline",
+      "level": "Blue",
+      "source": "map"
+    },
+    "maiden-lane": {
+      "name": "Maiden Lane",
+      "level": "Black",
+      "source": "map"
+    },
+    "hacketts-highway": {
+      "name": "Hackett's Highway",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "perry-merrill": {
+      "name": "Perry Merrill",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-perry-merrill": {
+      "name": "Upper Perry Merrill",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-perry-merrill": {
+      "name": "Lower Perry Merrill",
+      "level": "Blue",
+      "source": "map"
+    },
+    "gondolier": {
+      "name": "Gondolier",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-gondolier": {
+      "name": "Upper Gondolier",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-gondolier": {
+      "name": "Lower Gondolier",
+      "level": "Blue",
+      "source": "map"
+    },
+    "switchback": {
+      "name": "Switchback",
+      "level": "Blue",
+      "source": "map"
+    },
+    "easy-mile": {
+      "name": "Easy Mile",
+      "level": "Green",
+      "source": "map"
+    },
+    "sterling": {
+      "name": "Sterling",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-sterling": {
+      "name": "Upper Sterling",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-sterling": {
+      "name": "Lower Sterling",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-smugglers": {
+      "name": "Upper Smugglers",
+      "level": "Black",
+      "source": "map"
+    },
+    "main-street": {
+      "name": "Main Street",
+      "level": "Blue",
+      "source": "map"
+    },
+    "upper-main-street": {
+      "name": "Upper Main Street",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-main-street": {
+      "name": "Lower Main Street",
+      "level": "Blue",
+      "source": "map"
+    },
+    "spruce-line": {
+      "name": "Spruce Line",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "west-run": {
+      "name": "West Run",
+      "level": "Blue",
+      "source": "map"
+    },
+    "lower-west-run": {
+      "name": "Lower West Run",
+      "level": "Blue",
+      "source": "map"
+    },
+    "ridge-run": {
+      "name": "Ridge Run",
+      "level": "Blue",
+      "source": "map"
+    },
+    "side-street": {
+      "name": "Side Street",
+      "level": "Blue",
+      "source": "map"
+    },
+    "freddies-chute": {
+      "name": "Freddie's Chute",
+      "level": "Black",
+      "source": "map"
+    },
+    "inspiration": {
+      "name": "Inspiration",
+      "level": "Green",
+      "source": "map"
+    },
+    "catwalk": {
+      "name": "Catwalk",
+      "level": null,
+      "source": "map"
+    },
+    "meadows": {
+      "name": "Meadows",
+      "level": "Green",
+      "source": "map"
+    },
+    "upper-meadows": {
+      "name": "Upper Meadows",
+      "level": "Blue",
+      "source": "map"
+    },
+    "competition-hill": {
+      "name": "Competition Hill",
+      "level": "Blue",
+      "source": "map"
+    }
+  },
+  "joins": [
+    {
+      "start": "west-run",
+      "end": "lower-west-run",
+      "confidence": "verified"
+    },
+    {
+      "start": "upper-sterling",
+      "end": "sterling",
+      "confidence": "verified"
+    },
+    {
+      "start": "sterling",
+      "end": "lower-sterling",
+      "confidence": "verified"
+    },
+    {
+      "start": "upper-main-street",
+      "end": "main-street",
+      "confidence": "verified"
+    },
+    {
+      "start": "main-street",
+      "end": "lower-main-street",
+      "confidence": "verified"
+    },
+    {
+      "start": "upper-gondolier",
+      "end": "gondolier",
+      "confidence": "verified"
+    },
+    {
+      "start": "gondolier",
+      "end": "lower-gondolier",
+      "confidence": "verified"
+    },
+    {
+      "start": "upper-perry-merrill",
+      "end": "perry-merrill",
+      "confidence": "verified"
+    },
+    {
+      "start": "perry-merrill",
+      "end": "lower-perry-merrill",
+      "confidence": "verified"
+    },
+    {
+      "start": "upper-liftline",
+      "end": "liftline",
+      "confidence": "verified"
+    },
+    {
+      "start": "liftline",
+      "end": "lower-liftline",
+      "confidence": "verified"
+    },
+    {
+      "start": "ridgeview",
+      "end": "lord-loop",
+      "confidence": "inferred"
+    },
+    {
+      "start": "lord-loop",
+      "end": "upper-lord",
+      "confidence": "inferred"
+    },
+    {
+      "start": "upper-lord",
+      "end": "lord",
+      "confidence": "inferred"
+    },
+    {
+      "start": "lord",
+      "end": "lower-lord",
+      "confidence": "inferred"
+    },
+    {
+      "start": "north-slope",
+      "end": "lower-north-slope",
+      "confidence": "inferred"
+    }
+  ],
+  "routes": [
+    {
+      "start": "toll",
+      "end": "toll",
+      "path": [
+        "easy-mile"
+      ],
+      "confidence": "verified",
+      "note": "Green line beside Toll House Double",
+      "level": "Green"
+    },
+    {
+      "start": "adventure",
+      "end": "adventure",
+      "path": [
+        "inspiration"
+      ],
+      "confidence": "verified",
+      "note": "Green arc below Adventure Triple",
+      "level": "Green"
+    },
+    {
+      "start": "meadows",
+      "end": "meadows",
+      "path": [
+        "meadows"
+      ],
+      "confidence": "verified",
+      "note": "Green line parallel to Meadows Quad",
+      "level": "Green"
+    },
+    {
+      "start": "sunny",
+      "end": "sunny",
+      "path": [
+        "west-run",
+        "lower-west-run"
+      ],
+      "confidence": "verified",
+      "note": "West Run to Spruce Camp",
+      "level": "Blue"
+    },
+    {
+      "start": "sensation",
+      "end": "sensation",
+      "path": [
+        "upper-sterling",
+        "sterling",
+        "lower-sterling"
+      ],
+      "confidence": "verified",
+      "note": "Outer blue line into ski club base",
+      "level": "Blue"
+    },
+    {
+      "start": "sensation",
+      "end": "sensation",
+      "path": [
+        "upper-main-street",
+        "main-street",
+        "lower-main-street"
+      ],
+      "confidence": "verified",
+      "note": "Main Street race corridor, access restrictions possible",
+      "level": "Blue"
+    },
+    {
+      "start": "mansfield",
+      "end": "mansfield",
+      "path": [
+        "upper-gondolier",
+        "gondolier",
+        "lower-gondolier"
+      ],
+      "confidence": "verified",
+      "note": "Gondolier along gondola alignment",
+      "level": "Blue"
+    },
+    {
+      "start": "mansfield",
+      "end": "mansfield",
+      "path": [
+        "upper-perry-merrill",
+        "perry-merrill",
+        "lower-perry-merrill"
+      ],
+      "confidence": "verified",
+      "note": "Outer blue descent toward Gondola base",
+      "level": "Blue"
+    },
+    {
+      "start": "fourrunner",
+      "end": "fourrunner",
+      "path": [
+        "upper-liftline",
+        "liftline",
+        "lower-liftline"
+      ],
+      "confidence": "verified",
+      "note": "Front Four fall line below FourRunner",
+      "level": "DoubleBlack"
+    },
+    {
+      "start": "fourrunner",
+      "end": "sunrise",
+      "path": [
+        "ridgeview",
+        "lord-loop",
+        "upper-lord",
+        "lord",
+        "lower-lord"
+      ],
+      "confidence": "inferred",
+      "note": "Check traverse from Ridgeview and intermediate junctions",
+      "level": "Blue"
+    },
+    {
+      "start": "lookout",
+      "end": "sunrise",
+      "path": [
+        "upper-lord",
+        "lord",
+        "lower-lord"
+      ],
+      "confidence": "inferred",
+      "note": "Check direct exit to Upper Lord",
+      "level": "Blue"
+    },
+    {
+      "start": "sunrise",
+      "end": "sunrise",
+      "path": [
+        "north-slope",
+        "lower-north-slope"
+      ],
+      "confidence": "inferred",
+      "note": "Check junction below unload",
+      "level": "Blue"
+    }
+  ],
+  "gaps": [
+    "IDs from existing stoweMap, matched by station. Raw guide not replayed.",
+    "2025–26 map. Nearby entries without clear direct access are inferred. Carpet and Front Four base connections need review.",
+    "Over Easy is a transfer between bases. No ski run assigned."
+  ]
+}

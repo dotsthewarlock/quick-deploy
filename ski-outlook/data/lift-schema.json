@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "lift": {
+      "type": "object",
+      "required": [
+        "id",
+        "sourceId",
+        "name",
+        "shortName",
+        "aliases",
+        "area",
+        "type",
+        "capacity",
+        "rideSec",
+        "lengthM",
+        "verticalM",
+        "role",
+        "match",
+        "spec",
+        "incoming",
+        "outgoing"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "sourceId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 0
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "chair",
+            "express",
+            "gondola",
+            "carpet",
+            "tow",
+            "tram"
+          ]
+        },
+        "capacity": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "rideSec": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "lengthM": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "verticalM": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "ski",
+            "transport"
+          ]
+        },
+        "match": {
+          "enum": [
+            "label",
+            "crosswalk",
+            "map"
+          ]
+        },
+        "spec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://[^ ]+$"
+        },
+        "incoming": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "trail",
+              "confidence"
+            ],
+            "properties": {
+              "trail": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "confidence": {
+                "enum": [
+                  "verified",
+                  "inferred"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "uniqueItems": true,
+          "minItems": 0
+        },
+        "outgoing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "trail",
+              "confidence"
+            ],
+            "properties": {
+              "trail": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "confidence": {
+                "enum": [
+                  "verified",
+                  "inferred"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "uniqueItems": true,
+          "minItems": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "resort",
+    "verifiedAt",
+    "sources",
+    "provider",
+    "lifts",
+    "trails",
+    "joins",
+    "routes",
+    "gaps"
+  ],
+  "properties": {
+    "resort": {
+      "enum": [
+        "stowe",
+        "brighton",
+        "tremblant",
+        "boyne"
+      ]
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "sources": {
+      "type": "object",
+      "required": [
+        "report",
+        "map"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^https://[^ ]+$"
+      }
+    },
+    "provider": {
+      "type": "object",
+      "required": [
+        "name",
+        "reportedTotal",
+        "observed"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reportedTotal": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "observed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "lifts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lift"
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "trails": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "name",
+          "level",
+          "source"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "enum": [
+              "Green",
+              "Blue",
+              "Black",
+              "DoubleBlack",
+              null
+            ]
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "joins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "confidence"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "confidence": {
+            "enum": [
+              "verified",
+              "inferred"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true,
+      "minItems": 0
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "path",
+          "confidence",
+          "note",
+          "level"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "confidence": {
+            "enum": [
+              "verified",
+              "inferred"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "enum": [
+              "Green",
+              "Blue",
+              "Black",
+              "DoubleBlack"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true,
+      "minItems": 0
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 0
+    }
+  },
+  "additionalProperties": false
+}

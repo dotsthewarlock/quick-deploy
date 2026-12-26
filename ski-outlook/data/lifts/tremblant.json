@@ -1,0 +1,1010 @@
+{
+  "resort": "tremblant",
+  "verifiedAt": "2026-12-26",
+  "sources": {
+    "report": "https://www.tremblant.ca/mountain-village/mountain-report",
+    "map": "https://medias.tremblant.ca/pdf/cartes/carte-pistes-tremblant.pdf",
+    "feed": "https://vicomap-cdn.resorts-interactive.com/api/maps/1711",
+    "ratings": "https://www.zrankings.com/ski-resorts/mont-tremblant/runs"
+  },
+  "provider": {
+    "name": "TELUS / Vico Map 1711",
+    "reportedTotal": 15,
+    "observed": [
+      "Télécabine Express",
+      "Flying Mile",
+      "TGV",
+      "Tapis Magique Onésime",
+      "Tapis Magique Équilibre 1",
+      "Tapis Magique Équilibre 2",
+      "Porte du Soleil",
+      "Duncan Express",
+      "Expo Express",
+      "Lowell Thomas Express",
+      "Edge",
+      "Le Soleil",
+      "Tapis Magique Orée",
+      "Télécabine Casino Express",
+      "Cabriolet"
+    ]
+  },
+  "lifts": [
+    {
+      "id": "express",
+      "sourceId": null,
+      "name": "Télécabine Express",
+      "shortName": "Express",
+      "aliases": [],
+      "area": "South Side",
+      "type": "gondola",
+      "capacity": 8,
+      "rideSec": 470,
+      "lengthM": 2569,
+      "verticalM": 645,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89981/",
+      "incoming": [
+        {
+          "trail": "nansen-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "beauvallon-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "johannsen",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "sentier-des-pruches",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "la-crete",
+          "confidence": "verified"
+        },
+        {
+          "trail": "beauvallon-haut",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "fripp",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "franc-sud",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "flying",
+      "sourceId": null,
+      "name": "Flying Mile",
+      "shortName": "Flying Mile",
+      "aliases": [],
+      "area": "South Side",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 260,
+      "lengthM": 1202,
+      "verticalM": 335,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89984/",
+      "incoming": [
+        {
+          "trail": "nansen-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "biere-en-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "flying-mile",
+          "confidence": "verified"
+        },
+        {
+          "trail": "johannsen",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "beauvallon-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "biere-en-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "flying-mile",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "tgv",
+      "sourceId": null,
+      "name": "TGV",
+      "shortName": "TGV",
+      "aliases": [],
+      "area": "South Side",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 300,
+      "lengthM": 1350,
+      "verticalM": 344,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89988/",
+      "incoming": [
+        {
+          "trail": "standard",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "beauvallon-haut",
+          "confidence": "verified"
+        },
+        {
+          "trail": "fripp",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "la-crete",
+          "confidence": "verified"
+        },
+        {
+          "trail": "beauvallon-haut",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "fripp",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "onesime",
+      "sourceId": null,
+      "name": "Tapis Magique Onésime",
+      "shortName": "Onésime",
+      "aliases": [],
+      "area": "South Side",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 110,
+      "lengthM": 72,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l110150/",
+      "incoming": [
+        {
+          "trail": "onesime",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "onesime",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "eq1",
+      "sourceId": null,
+      "name": "Tapis Magique Équilibre 1",
+      "shortName": "Équilibre 1",
+      "aliases": [],
+      "area": "South Side",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 110,
+      "lengthM": 68,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l110148/",
+      "incoming": [
+        {
+          "trail": "equilibre",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "equilibre",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "eq2",
+      "sourceId": null,
+      "name": "Tapis Magique Équilibre 2",
+      "shortName": "Équilibre 2",
+      "aliases": [],
+      "area": "South Side",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 190,
+      "lengthM": 120,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l110149/",
+      "incoming": [
+        {
+          "trail": "equilibre",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "equilibre",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "porte",
+      "sourceId": null,
+      "name": "Porte du Soleil",
+      "shortName": "Porte",
+      "aliases": [],
+      "area": "South Side",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": 330,
+      "lengthM": 750,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89991/",
+      "incoming": [
+        {
+          "trail": "le-plateau",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "le-plateau",
+          "confidence": "verified"
+        },
+        {
+          "trail": "sentier-des-pruches",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "duncan",
+      "sourceId": null,
+      "name": "Duncan Express",
+      "shortName": "Duncan",
+      "aliases": [],
+      "area": "North Side",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 440,
+      "lengthM": 2000,
+      "verticalM": 520,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89986/",
+      "incoming": [
+        {
+          "trail": "duncan-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "beauchemin-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "letendre",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "la-crete",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "duncan-haut",
+          "confidence": "verified"
+        },
+        {
+          "trail": "beauchemin-haut",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "ptit-bonheur",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "expo",
+      "sourceId": null,
+      "name": "Expo Express",
+      "shortName": "Expo",
+      "aliases": [],
+      "area": "North Side",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 310,
+      "lengthM": 1400,
+      "verticalM": 332,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89987/",
+      "incoming": [
+        {
+          "trail": "beauchemin-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "expo-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "vanier",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "fuddle-duddle-bas",
+          "confidence": "verified"
+        },
+        {
+          "trail": "letendre",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "beauchemin-bas",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "expo",
+          "confidence": "verified"
+        },
+        {
+          "trail": "detour",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "lowell",
+      "sourceId": null,
+      "name": "Lowell Thomas Express",
+      "shortName": "Lowell",
+      "aliases": [],
+      "area": "North Side",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 220,
+      "lengthM": 1037,
+      "verticalM": 262,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l105751/",
+      "incoming": [
+        {
+          "trail": "rope-tow",
+          "confidence": "verified"
+        },
+        {
+          "trail": "rigodon",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ptit-bonheur",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "la-traverse",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "beauchemin-haut",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "rope-tow",
+          "confidence": "verified"
+        },
+        {
+          "trail": "rigodon",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ptit-bonheur",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "la-traverse",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "edge",
+      "sourceId": null,
+      "name": "Edge",
+      "shortName": "Edge",
+      "aliases": [],
+      "area": "The Edge",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 720,
+      "lengthM": 1347,
+      "verticalM": 315,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89989/",
+      "incoming": [
+        {
+          "trail": "haute-tension",
+          "confidence": "verified"
+        },
+        {
+          "trail": "sensation-bas",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "haute-tension",
+          "confidence": "verified"
+        },
+        {
+          "trail": "emotion",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "sensation-haut",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "soleil",
+      "sourceId": null,
+      "name": "Le Soleil",
+      "shortName": "Le Soleil",
+      "aliases": [],
+      "area": "Versant Soleil",
+      "type": "express",
+      "capacity": 4,
+      "rideSec": 440,
+      "lengthM": 2000,
+      "verticalM": 610,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89985/",
+      "incoming": [
+        {
+          "trail": "toboggan",
+          "confidence": "verified"
+        },
+        {
+          "trail": "algonquin",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "franc-sud",
+          "confidence": "verified"
+        },
+        {
+          "trail": "toboggan",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "algonquin",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "oree",
+      "sourceId": null,
+      "name": "Tapis Magique Orée",
+      "shortName": "Orée",
+      "aliases": [],
+      "area": "Versant Soleil",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": null,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": null,
+      "incoming": [
+        {
+          "trail": "la-carriole",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "la-carriole",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "casino",
+      "sourceId": null,
+      "name": "Télécabine Casino Express",
+      "shortName": "Casino",
+      "aliases": [
+        "Casino Express"
+      ],
+      "area": "Pedestrian Village",
+      "type": "gondola",
+      "capacity": 8,
+      "rideSec": 340,
+      "lengthM": 1557,
+      "verticalM": 74,
+      "role": "transport",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89982/",
+      "incoming": [],
+      "outgoing": []
+    },
+    {
+      "id": "cabriolet",
+      "sourceId": null,
+      "name": "Cabriolet",
+      "shortName": "Cabriolet",
+      "aliases": [],
+      "area": "Pedestrian Village",
+      "type": "gondola",
+      "capacity": 6,
+      "rideSec": 90,
+      "lengthM": 321,
+      "verticalM": 27,
+      "role": "transport",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/tremblant/ski-lifts/l89983/",
+      "incoming": [],
+      "outgoing": []
+    }
+  ],
+  "trails": {
+    "la-crete": {
+      "name": "La Crête",
+      "level": "Green",
+      "source": "map"
+    },
+    "nansen-haut": {
+      "name": "Nansen Haut",
+      "level": "Green",
+      "source": "map"
+    },
+    "nansen-bas": {
+      "name": "Nansen Bas",
+      "level": "Green",
+      "source": "map"
+    },
+    "mi-chemin": {
+      "name": "Mi-Chemin",
+      "level": "Green",
+      "source": "map"
+    },
+    "standard": {
+      "name": "Standard",
+      "level": "Green",
+      "source": "map"
+    },
+    "beauvallon-haut": {
+      "name": "Beauvallon Haut",
+      "level": "Blue",
+      "source": "map"
+    },
+    "beauvallon-bas": {
+      "name": "Beauvallon Bas",
+      "level": "Green",
+      "source": "map"
+    },
+    "biere-en-bas": {
+      "name": "Bière-en-Bas",
+      "level": "Green",
+      "source": "map"
+    },
+    "flying-mile": {
+      "name": "Flying Mile",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "fripp": {
+      "name": "Fripp",
+      "level": "Black",
+      "source": "map"
+    },
+    "johannsen": {
+      "name": "Johannsen",
+      "level": "Blue",
+      "source": "map"
+    },
+    "onesime": {
+      "name": "Onésime",
+      "level": "Green",
+      "source": "map"
+    },
+    "equilibre": {
+      "name": "Équilibre",
+      "level": "Green",
+      "source": "map"
+    },
+    "le-plateau": {
+      "name": "Le Plateau",
+      "level": "Blue",
+      "source": "map"
+    },
+    "sentier-des-pruches": {
+      "name": "Sentier des Pruches",
+      "level": "Blue",
+      "source": "map"
+    },
+    "franc-sud": {
+      "name": "Franc Sud",
+      "level": "Green",
+      "source": "map"
+    },
+    "toboggan": {
+      "name": "Toboggan",
+      "level": "Blue",
+      "source": "map"
+    },
+    "algonquin": {
+      "name": "Algonquin",
+      "level": "Green",
+      "source": "map"
+    },
+    "la-carriole": {
+      "name": "La Carriole",
+      "level": "Green",
+      "source": "map"
+    },
+    "duncan-haut": {
+      "name": "Duncan Haut",
+      "level": "Black",
+      "source": "map"
+    },
+    "duncan-bas": {
+      "name": "Duncan Bas",
+      "level": "Blue",
+      "source": "map"
+    },
+    "beauchemin-haut": {
+      "name": "Beauchemin Haut",
+      "level": "Blue",
+      "source": "map"
+    },
+    "beauchemin-bas": {
+      "name": "Beauchemin Bas",
+      "level": "Green",
+      "source": "map"
+    },
+    "rope-tow": {
+      "name": "Rope Tow",
+      "level": "Blue",
+      "source": "map"
+    },
+    "rigodon": {
+      "name": "Rigodon",
+      "level": "Blue",
+      "source": "map"
+    },
+    "ptit-bonheur": {
+      "name": "P'tit Bonheur",
+      "level": "Green",
+      "source": "map"
+    },
+    "la-traverse": {
+      "name": "La Traverse",
+      "level": "Black",
+      "source": "map"
+    },
+    "expo": {
+      "name": "Expo",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "expo-bas": {
+      "name": "Expo Bas",
+      "level": "Blue",
+      "source": "map"
+    },
+    "vanier": {
+      "name": "Vanier",
+      "level": "Blue",
+      "source": "map"
+    },
+    "detour": {
+      "name": "Détour",
+      "level": "Green",
+      "source": "map"
+    },
+    "fuddle-duddle-bas": {
+      "name": "Fuddle Duddle Bas",
+      "level": "Green",
+      "source": "map"
+    },
+    "letendre": {
+      "name": "Letendre",
+      "level": "Green",
+      "source": "map"
+    },
+    "haute-tension": {
+      "name": "Haute Tension",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "emotion": {
+      "name": "Émotion",
+      "level": "DoubleBlack",
+      "source": "map"
+    },
+    "sensation-bas": {
+      "name": "Sensation Bas",
+      "level": "Blue",
+      "source": "map"
+    },
+    "sensation-haut": {
+      "name": "Sensation Haut",
+      "level": "DoubleBlack",
+      "source": "map"
+    }
+  },
+  "joins": [
+    {
+      "start": "la-crete",
+      "end": "nansen-haut",
+      "confidence": "verified"
+    },
+    {
+      "start": "nansen-haut",
+      "end": "nansen-bas",
+      "confidence": "verified"
+    },
+    {
+      "start": "duncan-haut",
+      "end": "duncan-bas",
+      "confidence": "verified"
+    },
+    {
+      "start": "expo",
+      "end": "expo-bas",
+      "confidence": "verified"
+    },
+    {
+      "start": "nansen-haut",
+      "end": "mi-chemin",
+      "confidence": "inferred"
+    },
+    {
+      "start": "mi-chemin",
+      "end": "standard",
+      "confidence": "inferred"
+    },
+    {
+      "start": "ptit-bonheur",
+      "end": "beauchemin-bas",
+      "confidence": "verified"
+    },
+    {
+      "start": "sensation-haut",
+      "end": "sensation-bas",
+      "confidence": "inferred"
+    }
+  ],
+  "routes": [
+    {
+      "start": "express",
+      "end": "express",
+      "path": [
+        "la-crete",
+        "nansen-haut",
+        "nansen-bas"
+      ],
+      "confidence": "verified",
+      "note": "Summit west to Place Saint-Bernard",
+      "level": "Green"
+    },
+    {
+      "start": "flying",
+      "end": "flying",
+      "path": [
+        "biere-en-bas"
+      ],
+      "confidence": "verified",
+      "note": "South intermediate station to village",
+      "level": "Green"
+    },
+    {
+      "start": "flying",
+      "end": "flying",
+      "path": [
+        "flying-mile"
+      ],
+      "confidence": "verified",
+      "note": "Race slope to village",
+      "level": "DoubleBlack"
+    },
+    {
+      "start": "tgv",
+      "end": "tgv",
+      "path": [
+        "fripp"
+      ],
+      "confidence": "verified",
+      "note": "South upper bowl to mid-station",
+      "level": "Black"
+    },
+    {
+      "start": "onesime",
+      "end": "onesime",
+      "path": [
+        "onesime"
+      ],
+      "confidence": "verified",
+      "note": "Learning area by village",
+      "level": "Green"
+    },
+    {
+      "start": "porte",
+      "end": "porte",
+      "path": [
+        "le-plateau"
+      ],
+      "confidence": "verified",
+      "note": "Lower parking access P2",
+      "level": "Blue"
+    },
+    {
+      "start": "soleil",
+      "end": "soleil",
+      "path": [
+        "algonquin"
+      ],
+      "confidence": "verified",
+      "note": "Outer Soleil boundary",
+      "level": "Green"
+    },
+    {
+      "start": "duncan",
+      "end": "duncan",
+      "path": [
+        "duncan-haut",
+        "duncan-bas"
+      ],
+      "confidence": "verified",
+      "note": "North fall line to La Fourchette",
+      "level": "Black"
+    },
+    {
+      "start": "lowell",
+      "end": "lowell",
+      "path": [
+        "rope-tow"
+      ],
+      "confidence": "verified",
+      "note": "Blue beside Lowell Thomas",
+      "level": "Blue"
+    },
+    {
+      "start": "lowell",
+      "end": "lowell",
+      "path": [
+        "rigodon"
+      ],
+      "confidence": "verified",
+      "note": "To north mid-station",
+      "level": "Blue"
+    },
+    {
+      "start": "expo",
+      "end": "expo",
+      "path": [
+        "expo",
+        "expo-bas"
+      ],
+      "confidence": "verified",
+      "note": "North lower race face",
+      "level": "DoubleBlack"
+    },
+    {
+      "start": "edge",
+      "end": "edge",
+      "path": [
+        "haute-tension"
+      ],
+      "confidence": "verified",
+      "note": "Direct Edge line",
+      "level": "DoubleBlack"
+    },
+    {
+      "start": "flying",
+      "end": "express",
+      "path": [
+        "beauvallon-bas"
+      ],
+      "confidence": "verified",
+      "note": "South village base",
+      "level": "Green"
+    },
+    {
+      "start": "express",
+      "end": "tgv",
+      "path": [
+        "la-crete",
+        "nansen-haut",
+        "mi-chemin",
+        "standard"
+      ],
+      "confidence": "inferred",
+      "note": "Confirm Mi-Chemin to mid station via Standard",
+      "level": "Green"
+    },
+    {
+      "start": "duncan",
+      "end": "expo",
+      "path": [
+        "ptit-bonheur",
+        "beauchemin-bas"
+      ],
+      "confidence": "verified",
+      "note": "North easy descent to base",
+      "level": "Green"
+    },
+    {
+      "start": "duncan",
+      "end": "duncan",
+      "path": [
+        "ptit-bonheur",
+        "beauchemin-bas"
+      ],
+      "confidence": "verified",
+      "note": "Shared north base",
+      "level": "Green"
+    },
+    {
+      "start": "edge",
+      "end": "edge",
+      "path": [
+        "sensation-haut",
+        "sensation-bas"
+      ],
+      "confidence": "inferred",
+      "note": "Check transition through glades",
+      "level": "DoubleBlack"
+    }
+  ],
+  "gaps": [
+    "Public report names only. Vico IDs and per-feature status not replayed. Casino and Cabriolet are transport.",
+    "Hymne des Trembles absent from public inventory. Future Timber terrain excluded. No Orée time. Shared learning areas need disambiguation."
+  ]
+}

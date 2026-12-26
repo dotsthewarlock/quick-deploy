@@ -1,0 +1,733 @@
+{
+  "resort": "brighton",
+  "verifiedAt": "2026-12-26",
+  "sources": {
+    "report": "https://www.mtbrighton.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx",
+    "map": "https://www.mtbrighton.com/-/aemasset/sitecore/mt-brighton/maps/20221122_MB_WinterTrailMap_001.pdf",
+    "atlas": "https://files.skimap.org/cqm1kkom2msbijne83e6y4vk5c8y",
+    "mirror": "https://status.live/ski/mtbrighton"
+  },
+  "provider": {
+    "name": "Vail",
+    "reportedTotal": 12,
+    "observed": [
+      "Carpet 10",
+      "Chair 2",
+      "Rope Tow 8",
+      "Rope Tow 9"
+    ]
+  },
+  "lifts": [
+    {
+      "id": "chair-1",
+      "sourceId": null,
+      "name": "Chair 1",
+      "shortName": "Chair 1",
+      "aliases": [],
+      "area": "Front Side",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": null,
+      "lengthM": 320,
+      "verticalM": 47,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103551/",
+      "incoming": [
+        {
+          "trail": "thalackers",
+          "confidence": "verified"
+        },
+        {
+          "trail": "spikes-folly",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "thalackers",
+          "confidence": "verified"
+        },
+        {
+          "trail": "spikes-folly",
+          "confidence": "verified"
+        },
+        {
+          "trail": "easy-street",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "chair-2",
+      "sourceId": null,
+      "name": "Chair 2",
+      "shortName": "Chair 2",
+      "aliases": [],
+      "area": "Front Side",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": null,
+      "lengthM": 290,
+      "verticalM": 46,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103552/",
+      "incoming": [
+        {
+          "trail": "spikes-folly",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "sawtooth-ridge",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "spikes-folly",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "sawtooth-ridge",
+          "confidence": "verified"
+        },
+        {
+          "trail": "easy-street",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "chair-3",
+      "sourceId": null,
+      "name": "Chair 3",
+      "shortName": "Chair 3",
+      "aliases": [],
+      "area": "Front Side",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 120,
+      "lengthM": 222,
+      "verticalM": 45,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l101620/",
+      "incoming": [
+        {
+          "trail": "big-riskey",
+          "confidence": "verified"
+        },
+        {
+          "trail": "grand-river",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "big-riskey",
+          "confidence": "verified"
+        },
+        {
+          "trail": "cheetah",
+          "confidence": "verified"
+        },
+        {
+          "trail": "grand-river",
+          "confidence": "verified"
+        },
+        {
+          "trail": "osprey",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "chair-4",
+      "sourceId": null,
+      "name": "Chair 4",
+      "shortName": "Chair 4",
+      "aliases": [],
+      "area": "Back Side",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 120,
+      "lengthM": 224,
+      "verticalM": 46,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l101621/",
+      "incoming": [
+        {
+          "trail": "golden-eagle",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ore-creek",
+          "confidence": "verified"
+        },
+        {
+          "trail": "osprey",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "golden-eagle",
+          "confidence": "verified"
+        },
+        {
+          "trail": "ore-creek",
+          "confidence": "verified"
+        },
+        {
+          "trail": "osprey",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "perks-folly",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "chair-5",
+      "sourceId": null,
+      "name": "Chair 5",
+      "shortName": "Chair 5",
+      "aliases": [],
+      "area": "Back Side",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": null,
+      "lengthM": 380,
+      "verticalM": 53,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103553/",
+      "incoming": [
+        {
+          "trail": "wolverine-way",
+          "confidence": "verified"
+        },
+        {
+          "trail": "spartan-street",
+          "confidence": "verified"
+        },
+        {
+          "trail": "jax-bowl",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "easy-street",
+          "confidence": "verified"
+        },
+        {
+          "trail": "wolverine-way",
+          "confidence": "verified"
+        },
+        {
+          "trail": "spartan-street",
+          "confidence": "verified"
+        },
+        {
+          "trail": "jax-bowl",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "carpet-7",
+      "sourceId": null,
+      "name": "Carpet 7",
+      "shortName": "Carpet 7",
+      "aliases": [],
+      "area": "Beginner Area",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": null,
+      "verticalM": null,
+      "role": "ski",
+      "match": "map",
+      "spec": null,
+      "incoming": [
+        {
+          "trail": "snowshoe",
+          "confidence": "verified"
+        },
+        {
+          "trail": "bunny",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "snowshoe",
+          "confidence": "verified"
+        },
+        {
+          "trail": "bunny",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "carpet-10",
+      "sourceId": null,
+      "name": "Carpet 10",
+      "shortName": "Carpet 10",
+      "aliases": [],
+      "area": "Beginner Area",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": null,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": null,
+      "incoming": [
+        {
+          "trail": "flatiron",
+          "confidence": "verified"
+        },
+        {
+          "trail": "larkspur",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "flatiron",
+          "confidence": "verified"
+        },
+        {
+          "trail": "larkspur",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "rope-tow-8",
+      "sourceId": null,
+      "name": "Rope Tow 8",
+      "shortName": "Rope Tow 8",
+      "aliases": [
+        "Tow Rope 8",
+        "Rope 8"
+      ],
+      "area": "Front Side",
+      "type": "tow",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": 190,
+      "verticalM": 30,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103558/",
+      "incoming": [
+        {
+          "trail": "gasoline-alley",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "gasoline-alley",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "rope-tow-9",
+      "sourceId": null,
+      "name": "Rope Tow 9",
+      "shortName": "Rope Tow 9",
+      "aliases": [
+        "Tow Rope 9",
+        "Rope 9"
+      ],
+      "area": "Front Side",
+      "type": "tow",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": 190,
+      "verticalM": null,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/",
+      "incoming": [
+        {
+          "trail": "ryans-run",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "ryans-run",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "rope-tow-11",
+      "sourceId": null,
+      "name": "Rope Tow 11",
+      "shortName": "Rope Tow 11",
+      "aliases": [
+        "Tow Rope 11",
+        "Rope 11"
+      ],
+      "area": "Front Side",
+      "type": "tow",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": 190,
+      "verticalM": 22,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103556/",
+      "incoming": [],
+      "outgoing": [
+        {
+          "trail": "crosscut",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "rope-tow-12",
+      "sourceId": null,
+      "name": "Rope Tow 12",
+      "shortName": "Rope Tow 12",
+      "aliases": [
+        "Tow Rope 12",
+        "Rope 12"
+      ],
+      "area": "Front Side",
+      "type": "tow",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": 190,
+      "verticalM": 22,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103555/",
+      "incoming": [
+        {
+          "trail": "blue-sky",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "crosscut",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "blue-sky",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "rope-tow-13",
+      "sourceId": null,
+      "name": "Rope Tow 13",
+      "shortName": "Rope Tow 13",
+      "aliases": [
+        "Tow Rope 13",
+        "Rope 13"
+      ],
+      "area": "Back Side",
+      "type": "tow",
+      "capacity": null,
+      "rideSec": null,
+      "lengthM": 130,
+      "verticalM": 9,
+      "role": "ski",
+      "match": "map",
+      "spec": "https://www.skiresort.info/ski-resort/mt-brighton/ski-lifts/l103554/",
+      "incoming": [
+        {
+          "trail": "perks-folly",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": []
+    }
+  ],
+  "trails": {
+    "thalackers": {
+      "name": "Thalacker's",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "spikes-folly": {
+      "name": "Spike's Folly",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "sawtooth-ridge": {
+      "name": "Sawtooth Ridge",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "easy-street": {
+      "name": "Easy Street",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "gasoline-alley": {
+      "name": "Gasoline Alley",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "ryans-run": {
+      "name": "Ryan's Run",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "flatiron": {
+      "name": "Flatiron",
+      "level": "Green",
+      "source": "atlas"
+    },
+    "larkspur": {
+      "name": "Larkspur",
+      "level": "Green",
+      "source": "atlas"
+    },
+    "snowshoe": {
+      "name": "Snowshoe",
+      "level": "Green",
+      "source": "atlas"
+    },
+    "bunny": {
+      "name": "Bunny",
+      "level": "Green",
+      "source": "atlas"
+    },
+    "crosscut": {
+      "name": "Crosscut",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "blue-sky": {
+      "name": "Blue Sky",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "big-riskey": {
+      "name": "Big Riskey",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "cheetah": {
+      "name": "Cheetah",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "grand-river": {
+      "name": "Grand River",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "golden-eagle": {
+      "name": "Golden Eagle",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "ore-creek": {
+      "name": "Ore Creek",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "osprey": {
+      "name": "Osprey",
+      "level": "Black",
+      "source": "atlas"
+    },
+    "wolverine-way": {
+      "name": "Wolverine Way",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "spartan-street": {
+      "name": "Spartan Street",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "jax-bowl": {
+      "name": "Jax Bowl",
+      "level": "Blue",
+      "source": "atlas"
+    },
+    "perks-folly": {
+      "name": "Perk's Folly",
+      "level": "Black",
+      "source": "atlas"
+    }
+  },
+  "joins": [],
+  "routes": [
+    {
+      "start": "chair-1",
+      "end": "chair-1",
+      "path": [
+        "thalackers"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "chair-1",
+      "end": "chair-1",
+      "path": [
+        "spikes-folly"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "chair-2",
+      "end": "chair-2",
+      "path": [
+        "sawtooth-ridge"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "chair-3",
+      "end": "chair-3",
+      "path": [
+        "big-riskey"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Black"
+    },
+    {
+      "start": "chair-4",
+      "end": "chair-4",
+      "path": [
+        "golden-eagle"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Back Side panel",
+      "level": "Black"
+    },
+    {
+      "start": "chair-4",
+      "end": "chair-4",
+      "path": [
+        "ore-creek"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Back Side panel",
+      "level": "Black"
+    },
+    {
+      "start": "chair-5",
+      "end": "chair-5",
+      "path": [
+        "wolverine-way"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Back Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "chair-5",
+      "end": "chair-5",
+      "path": [
+        "spartan-street"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Back Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "carpet-7",
+      "end": "carpet-7",
+      "path": [
+        "bunny"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Beginner Area panel",
+      "level": "Green"
+    },
+    {
+      "start": "carpet-7",
+      "end": "carpet-7",
+      "path": [
+        "snowshoe"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Beginner Area panel",
+      "level": "Green"
+    },
+    {
+      "start": "carpet-10",
+      "end": "carpet-10",
+      "path": [
+        "flatiron"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Beginner Area panel",
+      "level": "Green"
+    },
+    {
+      "start": "carpet-10",
+      "end": "carpet-10",
+      "path": [
+        "larkspur"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Beginner Area panel",
+      "level": "Green"
+    },
+    {
+      "start": "rope-tow-8",
+      "end": "rope-tow-8",
+      "path": [
+        "gasoline-alley"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "rope-tow-9",
+      "end": "rope-tow-9",
+      "path": [
+        "ryans-run"
+      ],
+      "confidence": "verified",
+      "note": "Numbered line on Front Side panel",
+      "level": "Blue"
+    },
+    {
+      "start": "chair-3",
+      "end": "chair-4",
+      "path": [
+        "osprey"
+      ],
+      "confidence": "inferred",
+      "note": "Opposite face, check lower traverse to 4",
+      "level": "Black"
+    }
+  ],
+  "gaps": [
+    "12 reported. Only four names visible on filtered resort page. Remaining eight are map matches. Secondary status mirror lists a 13th Carpet 6 without confirmed official match. Excluded pending confirmation.",
+    "Atlas is an archived illustrated map. Recheck names and junctions against current season before use. No verified run for 11 or 13.",
+    "No published durations confirmed for Chairs 1, 2, 5 or surface lifts."
+  ]
+}

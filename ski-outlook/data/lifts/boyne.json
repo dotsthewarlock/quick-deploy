@@ -1,0 +1,716 @@
+{
+  "resort": "boyne",
+  "verifiedAt": "2026-12-26",
+  "sources": {
+    "report": "https://www.boynemountain.com/mountain-report",
+    "map": "https://cdn.sanity.io/files/ud45da4u/boyne-mountain/2e6da7da9636ee2658c93598780e7764f99525f5.pdf",
+    "stats": "https://www.boynemountain.com/mountain-stats",
+    "feed": "https://www.boynemountain.com/api/reportpal?resortName=bm&useReportPal=true",
+    "ratings": "https://www.zrankings.com/ski-resorts/boyne-mountain/runs"
+  },
+  "provider": {
+    "name": "ReportPal",
+    "reportedTotal": 10,
+    "observed": [
+      "Alpine",
+      "Boyneland",
+      "Disciples 8",
+      "Hemlock",
+      "Estelle's Way",
+      "Meadows",
+      "Mountain Express",
+      "Ramshead",
+      "Superbowl",
+      "Victor"
+    ]
+  },
+  "lifts": [
+    {
+      "id": "boyneland",
+      "sourceId": null,
+      "name": "Boyneland",
+      "shortName": "Boyneland",
+      "aliases": [],
+      "area": "Learning Area",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 250,
+      "lengthM": 517,
+      "verticalM": 55,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l112227/",
+      "incoming": [
+        {
+          "trail": "pats-knob",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "boyneland",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "pats-knob",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "boyneland",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "disciples",
+      "sourceId": null,
+      "name": "Disciples 8",
+      "shortName": "Disciples 8",
+      "aliases": [],
+      "area": "Disciples Ridge",
+      "type": "express",
+      "capacity": 8,
+      "rideSec": 196,
+      "lengthM": 780,
+      "verticalM": 123,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l109883/",
+      "incoming": [
+        {
+          "trail": "aurora",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "bobsled",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "hildas-hideaway",
+          "confidence": "verified"
+        },
+        {
+          "trail": "pritchards-pass",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "black-diamond-rush",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "bobsled",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "hildas-hideaway",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "hemlock",
+      "sourceId": null,
+      "name": "Hemlock",
+      "shortName": "Hemlock",
+      "aliases": [],
+      "area": "Clock Tower",
+      "type": "chair",
+      "capacity": 2,
+      "rideSec": 220,
+      "lengthM": 587,
+      "verticalM": 128,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l101724/",
+      "incoming": [
+        {
+          "trail": "hemlock",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "hemlock",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "estelle",
+      "sourceId": null,
+      "name": "Estelle's Way",
+      "shortName": "Estelle's Way",
+      "aliases": [],
+      "area": "Learning Area",
+      "type": "carpet",
+      "capacity": null,
+      "rideSec": 190,
+      "lengthM": 122,
+      "verticalM": 11,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l110817/",
+      "incoming": [
+        {
+          "trail": "estelles-way",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "estelles-way",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "meadows",
+      "sourceId": null,
+      "name": "Meadows",
+      "shortName": "Meadows",
+      "aliases": [],
+      "area": "Mountain Grand",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 370,
+      "lengthM": 681,
+      "verticalM": 119,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l94452/",
+      "incoming": [
+        {
+          "trail": "cold-springs",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "steins-mambo",
+          "confidence": "verified"
+        },
+        {
+          "trail": "the-meadows",
+          "confidence": "verified"
+        },
+        {
+          "trail": "north-boyne",
+          "confidence": "verified"
+        },
+        {
+          "trail": "idiots-delight",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "steins-mambo",
+          "confidence": "verified"
+        },
+        {
+          "trail": "the-meadows",
+          "confidence": "verified"
+        },
+        {
+          "trail": "north-boyne",
+          "confidence": "verified"
+        },
+        {
+          "trail": "idiots-delight",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "mountain",
+      "sourceId": null,
+      "name": "Mountain Express",
+      "shortName": "Mtn Express",
+      "aliases": [],
+      "area": "Clock Tower",
+      "type": "express",
+      "capacity": 6,
+      "rideSec": 130,
+      "lengthM": 592,
+      "verticalM": 134,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l101713/",
+      "incoming": [
+        {
+          "trail": "south-mclouth",
+          "confidence": "verified"
+        },
+        {
+          "trail": "center-mclouth",
+          "confidence": "verified"
+        },
+        {
+          "trail": "north-mclouth",
+          "confidence": "verified"
+        },
+        {
+          "trail": "express",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "south-mclouth",
+          "confidence": "verified"
+        },
+        {
+          "trail": "center-mclouth",
+          "confidence": "verified"
+        },
+        {
+          "trail": "north-mclouth",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "express",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "ramshead",
+      "sourceId": null,
+      "name": "Ramshead",
+      "shortName": "Ramshead",
+      "aliases": [],
+      "area": "Creekside",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 220,
+      "lengthM": 706,
+      "verticalM": 107,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l101726/",
+      "incoming": [
+        {
+          "trail": "ramshead",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "ramshead",
+          "confidence": "verified"
+        },
+        {
+          "trail": "kirchers-corner",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "aurora",
+          "confidence": "inferred"
+        }
+      ]
+    },
+    {
+      "id": "superbowl",
+      "sourceId": null,
+      "name": "Superbowl",
+      "shortName": "Superbowl",
+      "aliases": [
+        "Super Bowl"
+      ],
+      "area": "Super Bowl",
+      "type": "chair",
+      "capacity": 3,
+      "rideSec": 250,
+      "lengthM": 562,
+      "verticalM": 122,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l112228/",
+      "incoming": [
+        {
+          "trail": "super-bowl",
+          "confidence": "verified"
+        },
+        {
+          "trail": "fis",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "super-bowl",
+          "confidence": "verified"
+        },
+        {
+          "trail": "fis",
+          "confidence": "verified"
+        },
+        {
+          "trail": "cold-springs",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "victor",
+      "sourceId": null,
+      "name": "Victor",
+      "shortName": "Victor",
+      "aliases": [],
+      "area": "Clock Tower",
+      "type": "chair",
+      "capacity": 4,
+      "rideSec": 250,
+      "lengthM": 434,
+      "verticalM": 121,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l101723/",
+      "incoming": [
+        {
+          "trail": "victor",
+          "confidence": "verified"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "victor",
+          "confidence": "verified"
+        }
+      ]
+    },
+    {
+      "id": "alpine",
+      "sourceId": null,
+      "name": "Alpine",
+      "shortName": "Alpine",
+      "aliases": [],
+      "area": "Alpine",
+      "type": "chair",
+      "capacity": 2,
+      "rideSec": 350,
+      "lengthM": 892,
+      "verticalM": 92,
+      "role": "ski",
+      "match": "label",
+      "spec": "https://www.skiresort.com/en/ski-resort/boyne-mountain/ski-lifts/l101729/",
+      "incoming": [
+        {
+          "trail": "deer-run",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "audies-alley",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "wesley-o",
+          "confidence": "inferred"
+        }
+      ],
+      "outgoing": [
+        {
+          "trail": "deer-run",
+          "confidence": "verified"
+        },
+        {
+          "trail": "audies-alley",
+          "confidence": "inferred"
+        },
+        {
+          "trail": "wesley-o",
+          "confidence": "inferred"
+        }
+      ]
+    }
+  ],
+  "trails": {
+    "super-bowl": {
+      "name": "Super Bowl",
+      "level": "Black",
+      "source": "map"
+    },
+    "fis": {
+      "name": "FIS",
+      "level": "Black",
+      "source": "map"
+    },
+    "cold-springs": {
+      "name": "Cold Springs",
+      "level": "Green",
+      "source": "map"
+    },
+    "steins-mambo": {
+      "name": "Stein's Mambo",
+      "level": "Blue",
+      "source": "map"
+    },
+    "the-meadows": {
+      "name": "The Meadows",
+      "level": "Black",
+      "source": "map"
+    },
+    "north-boyne": {
+      "name": "North Boyne",
+      "level": "Blue",
+      "source": "map"
+    },
+    "idiots-delight": {
+      "name": "Idiot's Delight",
+      "level": "Black",
+      "source": "map"
+    },
+    "victor": {
+      "name": "Victor",
+      "level": "Blue",
+      "source": "map"
+    },
+    "hemlock": {
+      "name": "Hemlock",
+      "level": "Black",
+      "source": "map"
+    },
+    "south-mclouth": {
+      "name": "South McLouth",
+      "level": "Black",
+      "source": "map"
+    },
+    "center-mclouth": {
+      "name": "Center McLouth",
+      "level": "Black",
+      "source": "map"
+    },
+    "north-mclouth": {
+      "name": "North McLouth",
+      "level": "Black",
+      "source": "map"
+    },
+    "express": {
+      "name": "Express",
+      "level": "Blue",
+      "source": "map"
+    },
+    "pats-knob": {
+      "name": "Pat's Knob",
+      "level": "Blue",
+      "source": "map"
+    },
+    "boyneland": {
+      "name": "Boyneland",
+      "level": "Green",
+      "source": "map"
+    },
+    "estelles-way": {
+      "name": "Estelle's Way",
+      "level": "Green",
+      "source": "map"
+    },
+    "ramshead": {
+      "name": "Ramshead",
+      "level": "Green",
+      "source": "map"
+    },
+    "kirchers-corner": {
+      "name": "Kircher's Corner",
+      "level": "Green",
+      "source": "map"
+    },
+    "aurora": {
+      "name": "Aurora",
+      "level": "Blue",
+      "source": "map"
+    },
+    "black-diamond-rush": {
+      "name": "Black Diamond Rush",
+      "level": "Black",
+      "source": "map"
+    },
+    "bobsled": {
+      "name": "Bobsled",
+      "level": "Blue",
+      "source": "map"
+    },
+    "hildas-hideaway": {
+      "name": "Hilda's Hideaway",
+      "level": "Green",
+      "source": "map"
+    },
+    "pritchards-pass": {
+      "name": "Pritchard's Pass",
+      "level": "Green",
+      "source": "map"
+    },
+    "deer-run": {
+      "name": "Deer Run",
+      "level": "Green",
+      "source": "map"
+    },
+    "audies-alley": {
+      "name": "Audie's Alley",
+      "level": "Green",
+      "source": "map"
+    },
+    "wesley-o": {
+      "name": "Wesley O",
+      "level": "Green",
+      "source": "map"
+    }
+  },
+  "joins": [],
+  "routes": [
+    {
+      "start": "superbowl",
+      "end": "superbowl",
+      "path": [
+        "super-bowl"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Super Bowl descent",
+      "level": "Black"
+    },
+    {
+      "start": "superbowl",
+      "end": "superbowl",
+      "path": [
+        "fis"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Super Bowl descent",
+      "level": "Black"
+    },
+    {
+      "start": "meadows",
+      "end": "meadows",
+      "path": [
+        "steins-mambo"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Mountain Grand descent",
+      "level": "Blue"
+    },
+    {
+      "start": "meadows",
+      "end": "meadows",
+      "path": [
+        "the-meadows"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Mountain Grand descent",
+      "level": "Black"
+    },
+    {
+      "start": "meadows",
+      "end": "meadows",
+      "path": [
+        "north-boyne"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Mountain Grand descent",
+      "level": "Blue"
+    },
+    {
+      "start": "victor",
+      "end": "victor",
+      "path": [
+        "victor"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Clock Tower descent",
+      "level": "Blue"
+    },
+    {
+      "start": "hemlock",
+      "end": "hemlock",
+      "path": [
+        "hemlock"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Clock Tower descent",
+      "level": "Black"
+    },
+    {
+      "start": "mountain",
+      "end": "mountain",
+      "path": [
+        "south-mclouth"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Clock Tower descent",
+      "level": "Black"
+    },
+    {
+      "start": "mountain",
+      "end": "mountain",
+      "path": [
+        "center-mclouth"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Clock Tower descent",
+      "level": "Black"
+    },
+    {
+      "start": "boyneland",
+      "end": "boyneland",
+      "path": [
+        "boyneland"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Learning Area descent",
+      "level": "Green"
+    },
+    {
+      "start": "estelle",
+      "end": "estelle",
+      "path": [
+        "estelles-way"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Learning Area descent",
+      "level": "Green"
+    },
+    {
+      "start": "ramshead",
+      "end": "ramshead",
+      "path": [
+        "ramshead"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Creekside descent",
+      "level": "Green"
+    },
+    {
+      "start": "disciples",
+      "end": "disciples",
+      "path": [
+        "hildas-hideaway"
+      ],
+      "confidence": "verified",
+      "note": "Winter map, Disciples Ridge descent",
+      "level": "Green"
+    },
+    {
+      "start": "alpine",
+      "end": "alpine",
+      "path": [
+        "deer-run"
+      ],
+      "confidence": "inferred",
+      "note": "Winter map, Alpine descent",
+      "level": "Green"
+    },
+    {
+      "start": "ramshead",
+      "end": "disciples",
+      "path": [
+        "aurora"
+      ],
+      "confidence": "inferred",
+      "note": "Check access across ridge and base traverse",
+      "level": "Blue"
+    }
+  ],
+  "gaps": [
+    "Ten lift labels matched including Alpine and Estelle’s Way. ReportPal numeric IDs unconfirmed.",
+    "Areas are map groupings. Tube park conveyor is out of scope. Dimensions use resort figures when provided, otherwise catalog values."
+  ]
+}
