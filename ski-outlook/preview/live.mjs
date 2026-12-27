@@ -12,8 +12,21 @@ function index(rows,fields,byId=false){
  }
  return map;
 }
+// Preview corrections to the shared Boyne inventory. Winter map, summit by
+// SkyBridge (25), and Boyne's Dec 26 opening report. No inferred return links.
+function boyneInventory(data){
+ const trails={...data.trails,pierson:{name:'Pierson',level:'Blue',source:'map'}};
+ const lifts=data.lifts.map(l=>{
+  if(l.id==='alpine')return {...l,incoming:l.incoming.filter(e=>e.trail!=='deer-run'),outgoing:l.outgoing.filter(e=>e.trail!=='deer-run')};
+  if(l.id!=='mountain')return l;
+  const summit=['pierson','kirchers-corner'].map(trail=>({trail,confidence:'verified'}));
+  return {...l,outgoing:[...l.outgoing,...summit]};
+ });
+ return {...data,trails,lifts};
+}
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
+ if(data.resort==='boyne')data=boyneInventory(data);
  const timeZone=data.tz||'America/Toronto';
  const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone});
  const boyne=['boyne','highlands'].includes(data.resort);
@@ -90,6 +103,14 @@ export function model(data,feed,now=Date.now()){
   }
   return {l,status,wait,hours,incoming:direction(l.incoming),outgoing:direction(l.outgoing)};
  });
+ // Deer Run is connected, not a direct Out. Boyne FAQ (Uphill Policy)
+ // corroborates the summit link. Require the open Kircher's Corner connector.
+ if(data.resort==='boyne'){
+  const connector=trails.get(key(data.trails['kirchers-corner'].name));
+  const deer=trails.get(key(data.trails['deer-run'].name));
+  const mountain=support.get(connector)?.get('mountain');
+  if(mountain&&openTrail(deer)&&deer.level==='Green')support.set(deer,new Map([['mountain',mountain]]));
+ }
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
  if(ended)parts.push(awaiting?'Closed · Awaiting morning report':'Closed');
