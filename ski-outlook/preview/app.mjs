@@ -129,11 +129,12 @@ function openTrip(t){
 function trips(){
  const all=[...records(),...planner()]
  const link=new URL('../',location.href)
- if(!RES[id].report){
+ const canTransfer=!RES[id].report&&dates.length<=60
+ if(canTransfer){
   link.searchParams.set('resort',id);link.searchParams.set('dates',dates.slice(0,60).join(','));link.searchParams.set('levels',code())
   if(lesson)link.searchParams.set('lesson',lesson.start+'-'+lesson.end)
  }
- show('🗓️ Trips','<button class="primary" id="new">Save current trip</button>'+all.map(t=>'<div class="record"><button>'+esc(t.label||name(t.id))+'<small>'+name(t.id)+' · '+period(t.dates)+' '+t.dates[0].slice(0,4)+'</small></button>'+(t.external?'<a href="../">Planner ↗</a>':'<button>Edit</button>')+'</div>').join('')+'<p>Saved on this device</p><a href="'+esc(link.href)+'">'+(RES[id].report?'Open planner':'View in planner')+' ↗</a>')
+ show('🗓️ Trips','<button class="primary" id="new">Save current trip</button>'+all.map(t=>'<div class="record"><button>'+esc(t.label||name(t.id))+'<small>'+name(t.id)+' · '+period(t.dates)+' '+t.dates[0].slice(0,4)+'</small></button>'+(t.external?'<a href="../">Planner ↗</a>':'<button>Edit</button>')+'</div>').join('')+'<p>Saved on this device</p><a href="'+esc(link.href)+'">'+(canTransfer?'View in planner':'Open planner')+' ↗</a>')
  $('new').onclick=()=>edit(null)
  document.querySelectorAll('.record').forEach((r,i)=>{r.firstChild.onclick=()=>openTrip(all[i]);if(!all[i].external)r.lastChild.onclick=()=>edit(all[i])})
 }
@@ -204,12 +205,12 @@ function render(){
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
  const score=q.score?'<div><strong>'+q.score+'</strong><small>'+({forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
- $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?state.note.replace(' open',' lifts open'):RES[id].report?'Weather only':requests.has(id)?'Checking lift report…':'No current lift report'
+ $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?state.note.replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):RES[id].report?'Weather only':requests.has(id)?'Checking lift report…':'No current lift report'
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''
   const rows=[['Low / high',[number(q.low,'°C'),number(q.high,'°C')].filter(Boolean).join(' / ')],['Snowfall',number(m?.snow,' cm')],['Previous 72h snow',number(m?.snow72,' cm')],['Peak gusts',number(m?.gust,' km/h')],['Rain',number(m?.rain,' mm')],['Snowmaking window',number(m?.making,' h')]]
-  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')+(q.reason?'<p>'+esc(q.reason)+'</p>':'')
+  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')+(q.reason&&!RES[id].report?'<p>'+esc(q.reason)+'</p>':'')
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
@@ -224,7 +225,7 @@ function frame(){
  $('date').textContent=dates.length>1?period(dates):day===today()?'Today':day===add(today(),1)?'Tomorrow':fmt(day)
  $('report').href=RES[id].report||cache.get(id)?.data?.sources.report||'../lifts/?resort='+id
  $('filters').hidden=!!RES[id].report
- $('filters').innerHTML=levels.map((l,i)=>'<button aria-pressed="'+chosen.has(l)+'">'+dot(l)+labels[i]+'</button>').join('')
+ $('filters').innerHTML=levels.map((l,i)=>'<button aria-pressed="'+chosen.has(l)+'">'+dot(l).replace('role="img"','aria-hidden="true"')+labels[i]+'</button>').join('')
  ;[...$('filters').children].forEach((b,i)=>b.onclick=()=>{
   const t=levels[i]
   if(chosen.has(t))chosen.delete(t);else chosen.add(t)
