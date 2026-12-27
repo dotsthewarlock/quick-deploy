@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Ski Outlook · Explore</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color-scheme:dark;background:#0d141b;color:#eef5fc;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:520px;margin:auto;padding:12px 12px 36px}header,.bar,.line,.name,footer,.counts{display:flex;align-items:center;gap:6px}
+header,.bar,footer{justify-content:space-between}header{color:#9cc6df;letter-spacing:1.6px;font-size:11px;font-weight:650;text-transform:uppercase}
+a{color:#9bd8ff;letter-spacing:0;text-transform:none;font-size:13px;display:inline-flex;align-items:center;min-height:40px}
+button,select{color:inherit;font:inherit;border:none;cursor:pointer;min-height:44px}select{font-weight:650;font-size:21px;background:#0d141b;max-width:58%;padding:0}
+button{background:#192630;border-radius:16px;font-size:13px;padding:0 10px}button[aria-pressed=true]{background:#274962;color:#d3edff;box-shadow:inset 0 0 0 1px #75b1d5}
+.line{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:9px 0}
+.line button{display:flex;align-items:center;justify-content:center;gap:6px;padding:0}
+i{display:inline-block;width:9px;height:9px;background:#62dda2;border-radius:50%;flex:none}
+.Blue{background:#6bbdff;border-radius:1px}.Black,.DoubleBlack{background:#f0f4ff;border-radius:0;transform:rotate(45deg);width:8px;height:8px}
+.DoubleBlack{box-shadow:7px -7px #f0f4ff;margin-right:10px}
+small,p,footer,.head,.hint{font-size:12px;color:#acbfce;line-height:1.45}p{margin:6px 0}
+h2{margin:8px 0 0;padding:6px 9px;background:#1c2c39;border-radius:7px;color:#bcdef6;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+h2 span{font-size:12px;font-weight:400}
+.grid{display:grid;align-items:center;text-align:center;font-size:13px}
+.pin{position:sticky;top:0;z-index:1;background:#0d141b;padding-top:4px}.head{font-size:12px;background:#0d141b;padding:7px 0;border-bottom:1px solid #30414f}
+.grid>:first-child{text-align:left}.name{min-width:0;gap:4px;font-weight:600}.name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+svg{width:22px;height:22px;color:#afcee7;flex:none;vertical-align:middle}summary{cursor:pointer;min-height:48px;list-style:none}summary::-webkit-details-marker{display:none}
+details{border-bottom:1px solid #283947}details[open]{background:#131f2a}
+.counts{justify-content:center;gap:5px}.counts span{display:inline-flex;align-items:center;gap:3px}
+
+.hold{color:#ffca80}.hold .name i{background:linear-gradient(90deg,#ffca80 35%,transparent 35% 65%,#ffca80 65%);border-radius:0}
+.closed{color:#efaca5}.closed .name i{background:#efaca5;height:3px;border-radius:1px}
+.info{padding:0 9px 12px;line-height:1.6;font-size:13px}.info i{margin:0 4px}.info b{color:#a9d9fb}.info p{margin:3px 0 8px}
+footer{margin:16px 0;flex-wrap:wrap}.warn{color:#ffcb84}
+@media(max-width:370px){main{padding-inline:6px}.grid{font-size:12px}.name{gap:2px}svg{width:18px}.counts{gap:3px}.line button{font-size:12px}select{font-size:18px}}
+body{--hours:82px;--wait:37px;--pair:48px}
+.grid{grid-template-columns:var(--cols)}.counts{gap:0;font-weight:650;font-size:14px}.counts span{justify-content:center;min-width:22px}
+.cGreen{color:#67e7af}.cBlue{color:#78bdff}.cBlack{color:#f1f2f6}.cDoubleBlack{color:#ffbd62}
+i.DoubleBlack{background:#ffbd62;box-shadow:7px -7px #ffbd62}
+.none{color:#8293a1;font-weight:400}.Unknown .name i{background:none;border:1px dashed #92a6b8;border-radius:1px}
+.Scheduled .name i{background:#98b4d0;border-radius:1px}.Onhold .name i,.Delayed .name i{background:#ffbc59;border-radius:1px}
+.Closed .name i{background:#e59090;height:3px}.status{display:block;font-size:11px;line-height:15px;color:#aebfce;font-weight:400}
+.name span{display:block}.name>span{min-width:0}.Open .status{color:#79ddb3}.Onhold .status,.Delayed .status{color:#ffbc59}
+#refresh:disabled{opacity:.6}.info p{margin-bottom:5px}.info .group{margin:5px 0}
+@media(max-width:370px){body{--hours:69px;--pair:42px;--wait:30px}.counts span{min-width:20px}.counts{font-size:13px}}
+summary.grid{white-space:nowrap}.name>span{display:block;overflow:hidden;text-overflow:ellipsis}
+.name i{flex:none}.ScenicOnly .name i{background:#c5a8fc;transform:rotate(45deg);border-radius:0}
+.grid .dir{width:11px;height:11px;margin-right:3px;color:inherit;vertical-align:-1px}
+.grid .Delayed,.Onhold,.Delayed{color:#ffca80}.Closed{color:#d49e9a}.Scheduled .name i{border:2px solid #9ac6ee;background:none;border-radius:50%}
+.Onhold .name i,.Delayed .name i{background:linear-gradient(90deg,#ffca80 35%,transparent 35% 65%,#ffca80 65%)}
+#notice{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 5px}
+.pin{padding-top:6px}.summaryNote{font-size:12px;color:#aec0d0}
+@media(max-width:370px){.grid .dir{width:9px;margin-right:1px}.name{gap:3px}}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="up" viewBox="0 0 12 12"><path fill="currentColor" d="M6 1 12 11H0Z"/></symbol>
+<symbol id="down" viewBox="0 0 12 12"><path fill="currentColor" d="M0 1H12L6 11Z"/></symbol>
+<symbol id="ski-chair" viewBox="0 0 24 24">
+<g stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6 22 2M12 4v4l-6 3v6q0 3 3 3h10M6 15h13v3M10 16v3m5-3v3"/>
+</g></symbol>
+<symbol id="ski-express" viewBox="0 0 24 24">
+<use href="#ski-chair" width="24" height="24"/>
+<path d="m15 7 2.5 2.5L15 12m5-5 2.5 2.5L20 12" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</symbol>
+<symbol id="ski-gondola" viewBox="0 0 24 24">
+<g stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6 22 2M12 4v4M4 16h16M12 8v8"/>
+<rect x="4" y="8" width="16" height="13" rx="4"/>
+</g></symbol>
+</defs>
+<symbol id="ski-tow" viewBox="0 0 24 24"><path d="M2 7 22 2M12 5v13m-6-2 6 3 6-3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="ski-carpet" viewBox="0 0 24 24"><path d="M3 16 21 7M3 20l18-9M5 15l2 3m3-5 2 3m3-6 2 3" fill="none" stroke="currentColor" stroke-width="2"/></symbol></svg>
+<style>
+:root{--bg:#101419;--surface:#1c242c;--accent:#add6ff;--muted:#b2c2d2}
+body{background:var(--bg);color:#e3eaf1;font-family:system-ui,sans-serif}
+main{max-width:620px;padding:6px 14px 32px}button,a,select,input,summary{touch-action:manipulation;min-height:48px}
+button{border-radius:24px;font-weight:550}button:hover,summary:hover{background-color:#26343f}
+.bar{gap:3px}.bar button{padding:0 9px;background:transparent;font-size:14px;color:var(--accent);white-space:nowrap}
+#resort{min-width:0;flex:1;text-align:left;color:#f4f7ff;padding-left:0;font-size:20px;letter-spacing:-.5px;overflow:hidden;text-overflow:ellipsis}
+#resort:after,#date:after{content:' ▾';font-size:14px;color:var(--accent)}
+#filters{margin:0;gap:6px}
+.line button{border-radius:14px;background:transparent;box-shadow:none;border:1px solid #425265;color:#c8d4e0}
+.line button[aria-pressed=true]{background:#233e53;border-color:#456885;color:#eff6ff}
+#summary{margin:9px 0 0;padding:11px 14px;background:linear-gradient(115deg,#21394b,#192631);border-radius:20px}
+#stats{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:15px}
+#stats strong{font-size:27px;line-height:1.1;color:#b7defe;letter-spacing:-1px}
+#stats small,.stat small{display:block;font-size:11px;color:#c1cfdb}
+#overview{margin-top:7px;font-size:12px;color:#d3deea}
+nav{display:flex;border-bottom:1px solid #33404c}
+nav button{background:none;border-radius:0;color:var(--muted);flex:1;position:relative;font-size:14px}
+nav button[aria-selected=true]{color:var(--accent)}
+nav button[aria-selected=true]:after{content:"";position:absolute;bottom:0;left:22%;right:22%;height:3px;background:var(--accent);border-radius:5px}
+.pin,.head{background:var(--bg)}.head{padding:4px 0 6px}.head>:last-child,.runs{text-align:right}
+.grid{font-size:14px}summary.grid{min-height:48px}h2{font-size:13px;padding:5px 9px;margin-top:6px}
+.runs,.counts{display:flex;justify-content:flex-end;align-items:center;gap:6px}.counts{gap:4px}.counts span{min-width:0;font-size:14px}.counts svg.dir{margin-right:-2px;width:9px;height:9px}
+.name{gap:5px}.name>span{font-size:14px}
+#notice{font-size:12px;padding-bottom:4px;color:var(--muted)}.info{font-size:14px}
+#days{overflow:auto;display:flex;gap:6px;padding-top:10px}#days:empty,#overview:empty,[hidden]{display:none!important}
+#days button{flex:none;padding:6px 13px;border-radius:13px}
+#days b{display:block}
+dialog{position:fixed;inset:auto 0 0;margin:auto auto 0;width:min(100%,560px);max-width:100%;max-height:86dvh;overflow:auto;border:0;border-radius:28px 28px 0 0;background:#19212a;color:inherit;padding:10px 18px max(22px,env(safe-area-inset-bottom))}
+dialog::backdrop{background:#0009}dialog:before{content:"";display:block;background:#637380;border-radius:8px;width:34px;height:4px;margin:2px auto 8px}
+h3{font-size:21px;font-weight:550;margin:8px 0}
+input{background:#10171e;color:#eaf2ff;padding:10px;border:1px solid #506675;width:100%;min-width:0;font:inherit;border-radius:12px;margin:5px 0 10px}
+.pick,.record,.stat{display:flex;align-items:center;width:100%;text-align:left;border-bottom:1px solid #303e49;background:none;border-radius:0;justify-content:space-between;font-size:15px;padding:0 5px;gap:5px;min-height:48px}
+.record button:first-child{text-align:left;flex:1;min-width:0;overflow-wrap:anywhere;background:none}.record small{display:block}
+.actions{display:flex;gap:8px;margin:10px 0}.actions>*{flex:1;min-width:0}
+.primary{background:#a6d4ff;color:#062b47;padding:0 20px}.soft{color:var(--accent);background:#27394a}
+#bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+#bottom button{background:transparent;color:var(--accent)}a{text-decoration:none}
+#body{touch-action:pan-y pinch-zoom;min-height:240px}#body p{padding:10px 0}
+#body details:not([id]) summary{display:flex;align-items:center}
+@media(max-width:380px){main{padding-inline:8px}.bar button{padding:0 5px;font-size:13px}#resort{font-size:17px}.grid,.name>span{font-size:12px}.name{gap:2px}.counts span{font-size:12px}.grid svg{width:16px}#stats{font-size:13px}#filters{gap:3px}.runs{gap:4px}#summary{padding:10px}}
+</style>
+<main>
+<div class="bar"><button id="resort"></button><button id="date"></button><button id="trips">🗓️ Trips</button></div>
+<div id="filters" class="line" aria-label="Terrain"></div>
+<div id="days"></div>
+<section id="summary"><div id="stats"></div><div id="overview"></div></section>
+<nav role="tablist" aria-label="Mountain"></nav>
+<section id="body" role="tabpanel">
+<div class="pin"><div id="notice"></div><div id="head" class="grid head"></div></div>
+<div id="list"></div></section>
+<div id="bottom"><a id="report" target="_blank" rel="noopener">Resort report ↗</a><button id="refresh">Refresh</button><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>
+</main>
+<dialog aria-labelledby="heading"><div class="bar"><h3 id="heading"></h3><button id="close" aria-label="Close">✕</button></div><div id="sheet"></div></dialog>
+<script type="module" src="app.mjs"></script></html>
