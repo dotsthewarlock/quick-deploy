@@ -1,3 +1,4 @@
+import {connections} from './connections.mjs?v=163'
 // Static snapshot from the six official reports, Dec 27 2026. No operational state.
 const stations={
 highlands:[
@@ -188,11 +189,20 @@ const times={
 export function inventory(k,registry){
  const rows=stations[k]
  if(!rows)return null
+ const trails=Object.create(null)
+ function edges(entries){
+  return entries.map(([sourceId,name])=>{
+   const trail=sourceId??name
+   trails[trail]={sourceId,name}
+   return {trail,confidence:'verified'}
+  })
+ }
  const lifts=rows.map(([sourceId,name,area,type,capacity])=>{
   const shortName=name.replace(/ - (Blackcomb|Whistler).*/,'').replace(/ (Express|SuperChair|Quad|Triple|Gondola)(?= #|$)/,'')
-  return {id:String(sourceId),name,area,type,capacity,sourceId,shortName,aliases:[],incoming:[],outgoing:[]}
+  const [incoming,outgoing]=connections[k][sourceId]||[[],[]]
+  return {id:String(sourceId),name,area,type,capacity,sourceId,shortName,aliases:[],incoming:edges(incoming),outgoing:edges(outgoing)}
  })
- return {resort:k,sources:{report:registry[k].report},tz:registry[k].tz,lifts,trails:{}}
+ return {resort:k,sources:{report:registry[k].report},tz:registry[k].tz,lifts,trails}
 }
 export const seats=l=>l.type==='carpet'?1:l.capacity
 export const published=(k,l)=>times[k]?.[l.id]

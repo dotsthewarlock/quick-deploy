@@ -37,7 +37,7 @@ export function model(data,feed,now=Date.now()){
   }
   return record.status;
  }
- const trails=index(trailFresh?feed.trails:[],['status','level','night','restricted','partial'],!!data.tz);
+ const trails=index(trailFresh?feed.trails:[],['name','status','level','night','restricted','partial'],!!data.tz);
  const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
  const rows=data.lifts.map(l=>{
   const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
@@ -52,7 +52,9 @@ export function model(data,feed,now=Date.now()){
    const open=[],known=new Set(),unknown=new Set();
    for(const e of edges){
     if(e.confidence!=='verified')continue;
-    const t=data.trails[e.trail],record=trails.get(key(t.name));
+    const t=data.trails[e.trail];
+    const record=trails.get(t.sourceId??key(t.name));
+    if(record&&key(record.name)!==key(t.name))continue;
     const level=record?.level??(data.resort==='tremblant'?t.level:null);
     if(!record||!levels.includes(level)||record.restricted||record.partial||!['Open','Closed'].includes(session(record))){
      if(t.level)unknown.add(t.level);

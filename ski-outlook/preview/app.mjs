@@ -1,5 +1,5 @@
-import {inventory,seats as seatCount,published} from './inventory.mjs?v=162'
-import {model,levels,summaryLevels} from './live.mjs?v=161';
+import {inventory,seats as seatCount,published} from './inventory.mjs?v=163'
+import {model,levels,summaryLevels} from './live.mjs?v=163';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
