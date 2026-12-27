@@ -50,7 +50,7 @@ export function model(data,feed,now=Date.now()){
  }
  const trails=index(trailFresh?feed.trails:[],['name','status','level','night','restricted','partial'],!!data.tz);
  const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
- const accessible=new Set();
+ const support=new Map();
  const rows=data.lifts.map(l=>{
   const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
   const candidate=keys.length===1?lifts.get(keys[0]):null;
@@ -75,7 +75,11 @@ export function model(data,feed,now=Date.now()){
     known.add(level);
     if(openTrail(record)){
      open.push({name:record.name,level});
-     if(edges===l.outgoing&&status==='Open'&&l.role!=='transport')accessible.add(record);
+     // Direct evidence only. A closed supporting lift still belongs in the denominator.
+     if(edges===l.outgoing&&l.role!=='transport'&&status!=='Scenic Only'){
+      if(!support.has(record))support.set(record,new Map());
+      support.get(record).set(l.id,status);
+     }
     }
    }
    function count(level){
@@ -122,7 +126,10 @@ export function model(data,feed,now=Date.now()){
    terrain={counts:levels.map(k=>{
     const group=records.filter(t=>t.level===k&&!t.restricted&&!t.partial);
     const open=group.filter(openTrail);
-    return {k,total:group.length,n:group.filter(t=>accessible.has(t)).length,open:open.length,
+    const lifts=new Map();
+    for(const t of open)for(const [id,status] of support.get(t)||[])lifts.set(id,status);
+    return {k,total:group.length,n:open.length,
+     lifts:open.every(t=>support.has(t))?lifts:null,
      pending:group.some(t=>!['Open','Closed'].includes(session(t)))};
    })};
   }

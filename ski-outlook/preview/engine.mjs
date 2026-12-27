@@ -151,12 +151,18 @@ export function terrainFit(view,selection){
  if(!view?.counts||!selection.length)return fallback;
  const counts=selection.map(k=>view.counts.find(c=>c.k===k));
  if(counts.some(c=>!c?.total||c.pending))return fallback;
- if(counts.every(c=>!c.open))return {blocked:true,note:'No selected runs open'};
- const partial=counts.some(c=>c.open>c.n);
- if(counts.some(c=>c.open&&!c.n))return {...fallback,note:'Weather only · lift connections incomplete'};
+ if(counts.every(c=>!c.n))return {blocked:true,note:'No selected runs open'};
  const detail=counts.map(c=>c.k.replace('DoubleBlack','Double black')+' '+c.n+'/'+c.total).join(' · ');
  const ratios=counts.map(c=>c.n?0.5+0.5*Math.min(1,Math.max(c.n/c.total/0.8,c.n/8)):0);
- return {factor:ratios.reduce((a,b)=>a+b,0)/ratios.length,mode:partial?'Provisional':'Outlook',note:(partial?'Verified access only · incomplete connections · ':'Accessible · ')+detail};
+ const runs=ratios.reduce((a,b)=>a+b,0)/ratios.length;
+ const runOnly={factor:runs,mode:'Runs only',note:detail+' · Lift coverage incomplete'};
+ if(counts.some(c=>!c.lifts))return runOnly;
+ const lifts=new Map();
+ for(const c of counts)for(const [id,status] of c.lifts)lifts.set(id,status);
+ if(!lifts.size||[...lifts.values()].includes('Unknown'))return runOnly;
+ const open=[...lifts.values()].filter(s=>s==='Open').length;
+ return {factor:.75*runs+.25*(open/lifts.size),mode:'Runs + lifts',
+  note:detail+' · Supporting lifts '+open+'/'+lifts.size};
 }
 function tripScore(g,row,view,selection){
  const q=sciDay(g,row,weather.get(g.resort_id));
