@@ -1,5 +1,5 @@
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=163'
-import {model,levels,summaryLevels} from './live.mjs?v=163';
+import {model,levels,summaryLevels} from './live.mjs?v=164';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -143,7 +143,12 @@ $('trips').onclick=trips
 const cache=new Map(), requests=new Map()
 const local=n=>new Date(n).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:RES[id].tz})
 const clock=s=>(Number(s.slice(0,2))%12||12)+(s.endsWith(':00')?'':s.slice(2))
-const reportTime=(label,t,usable)=>usable?'<span class="'+(Date.now()-t>7200000?'warn':'')+'">'+label+' '+local(t)+'</span>':''
+const reportPal=id=>['boyne','highlands'].includes(id)
+const reportTime=(label,t,usable,retain=false)=>{
+ if(!Number.isFinite(t)||t>Date.now()+60000||(!usable&&!retain))return ''
+ const d=localDay(t,RES[id].tz)
+ return '<span class="'+(!usable||Date.now()-t>7200000?'warn':'')+'">'+(!usable?'Last ':'')+label+' '+(d!==today()?fmt(d)+' ':'')+local(t)+'</span>'
+}
 const arrow=k=>'<svg class="dir" aria-hidden="true"><use href="#'+k+'"/></svg>'
 function liftList(state,feed){
  const summary=summaryLevels(chosen),timeCol=state.rows.some(r=>r.hours),waitCol=state.rows.some(r=>r.wait!=null)
@@ -217,8 +222,9 @@ function render(){
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
- const stamp=!live?'Report unavailable':feed.retrievedOnly?'Map checked '+local(feed.checked):feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh):[reportTime('Lifts',feed.liftTime,state.liftFresh),reportTime('Trails',feed.trailTime,state.trailFresh)].filter(Boolean).join(' · ')
- $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+(live&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ')+'</span>':'')
+ const retain=reportPal(id)&&feed?.resort===id
+ const stamp=(!live&&!retain)?'Report unavailable':feed.retrievedOnly?'Map checked '+local(feed.checked):feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh,retain):[reportTime('Lifts',feed.liftTime,state.liftFresh,retain),reportTime('Trails',feed.trailTime,state.trailFresh,retain)].filter(Boolean).join(' · ')
+ $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+((live||retain)&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ')+'</span>':'')
  if(tab==='lifts')liftList(state,feed)
  else trailList(state)
 }
@@ -263,8 +269,8 @@ function activate(force=false){
  if(!requests.has(k)&&(force||!e.feed||Date.now()-e.feed.checked>=300000)){
   const task=Promise.all([e.data||inventory(k,RES)||json('../data/lifts/'+k+'.json'),json(api+k).catch(()=>null)]).then(([data,feed])=>{
    if(data.resort===k)e.data=data
-   e.feed=feed?.resort===k&&Array.isArray(feed.lifts)&&Array.isArray(feed.trails)?feed:null
-  }).catch(()=>{e.feed=null}).finally(()=>{
+   e.feed=feed?.resort===k&&Array.isArray(feed.lifts)&&Array.isArray(feed.trails)?feed:reportPal(k)?e.feed||null:null
+  }).catch(()=>{if(!reportPal(k))e.feed=null}).finally(()=>{
    requests.delete(k)
    if(k===id){
     if(e.data)$('report').href=e.data.sources.report

@@ -16,20 +16,30 @@ function index(rows,fields,byId=false){
 export function model(data,feed,now=Date.now()){
  const timeZone=data.tz||'America/Toronto';
  const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone});
+ const boyne=['boyne','highlands'].includes(data.resort);
  const valid=feed?.resort===data.resort && fresh(feed.checked,now,10);
- const current=t=>valid&&Number.isFinite(t)&&t<=now+60000&&localDay(t)===localDay(now)&&localDay(feed.checked)===localDay(now);
+ const day=localDay(now);
+ const published=t=>valid&&Number.isFinite(t)&&t<=now+60000;
+ const current=t=>published(t)&&localDay(t)===day&&(boyne||localDay(feed.checked)===day);
  const liftFresh=!!current(feed?.liftTime),trailFresh=!!current(feed?.trailTime);
  const clock=new Date(now).toLocaleTimeString('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const lifts=index(liftFresh?feed.lifts:[],['id','status','start','end','wait','night']);
- const boyne=['boyne','highlands'].includes(data.resort);
- // Evening sessions require a current-day extended lift schedule and an explicit night flag.
  const ops=feed?.operations;
+ // ReportPal retains the preceding session's statuses overnight. Use the
+ // published operating window for closure only; never carry open records forward.
+ const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const recent=t=>published(t)&&[day,yesterday].includes(localDay(t));
+ const schedule=boyne&&[feed?.liftTime,feed?.trailTime].some(recent)&&ops?.start&&ops?.end&&ops.start<ops.end;
+ const close=schedule?[ops.end,ops.nightEnd].filter(Boolean).sort().at(-1):null;
+ const before=schedule&&clock<ops.start;
+ const ended=boyne&&(before||(schedule&&(liftFresh||trailFresh)&&clock>=close)||((liftFresh||trailFresh)&&ops?.status==='Closed'));
+ const awaiting=before&&(!liftFresh||!trailFresh);
+ // Evening sessions require a current-day extended lift schedule and an explicit night flag.
  const evening=boyne&&clock>=(ops?.nightStart||'17:00');
- const ended=boyne&&(ops?.status==='Closed'||clock>=(ops?.nightEnd||ops?.end||'21:00'));
- const night=evening&&!ended&&ops?.status==='Open'&&clock<(ops.nightEnd||ops.end)&&[...lifts.values()].some(l=>l?.night==='Open'&&l.status!=='Scenic Only'&&l.start<=clock&&l.end>clock);
+ const night=evening&&!ended&&liftFresh&&ops?.status==='Open'&&clock<(ops.nightEnd||ops.end)&&[...lifts.values()].some(l=>l?.night==='Open'&&l.status!=='Scenic Only'&&l.start<=clock&&l.end>clock);
  function session(record){
-  if(!record)return 'Unknown';
   if(ended)return 'Closed';
+  if(!record)return 'Unknown';
   if(['Scenic Only','On hold','Delayed'].includes(record.status))return record.status;
   if(evening){
    if(record.night==='Closed'||record.status==='Closed')return 'Closed';
@@ -73,14 +83,16 @@ export function model(data,feed,now=Date.now()){
  });
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
+ if(ended)parts.push(awaiting?'Closed · Awaiting morning report':'Closed');
+ else if(boyne&&valid&&(!liftFresh||!trailFresh))parts.push('Awaiting current report');
  if(night)parts.push('Night skiing');
- if(liftFresh){
+ if(liftFresh&&!ended){
   parts.push(n('Open')+' open');
   if(n('Scheduled'))parts.push(n('Scheduled')+' scheduled');
   if(n('Scenic Only'))parts.push(n('Scenic Only')+' scenic');
   if(n('Unknown'))parts.push(n('Unknown')+' unconfirmed');
  }
- if(trailFresh&&(!evening||night)){
+ if(trailFresh&&!ended&&(!evening||night)){
   const records=[...trails.values()].filter(Boolean);
   const publicRuns=records.filter(openTrail);
   if(['deervalley','tremblant'].includes(data.resort)){
