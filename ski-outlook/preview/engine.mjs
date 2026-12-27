@@ -1,4 +1,4 @@
-// Preview snapshot from ski-outlook/index.html @ 7d0dee2. Scoring functions copied verbatim.
+// Preview snapshot from ski-outlook/index.html @ 7d0dee2. Weather weights preserved. Terrain uses the shared session model.
 const extra={}
 for(const [id,name,lat,lon,zone,report] of [
  ['highlands','The Highlands',45.47,-84.93,'Detroit','www.highlandsharborsprings.com/mountain-report'],
@@ -8,8 +8,7 @@ for(const [id,name,lat,lon,zone,report] of [
  ['deervalley','Deer Valley',40.62,-111.49,'Denver','www.deervalley.com/explore-the-mountain/mountain-report'],
  ['whistler','Whistler Blackcomb',50.09,-122.95,'Vancouver','www.whistlerblackcomb.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx']
 ])extra[id]={name,lat,lon,tz:'America/'+zone,report:'https://'+report}
-const weather=new Map(),reports=new Map()
-let chosen=[]
+const weather=new Map()
 export const RES=Object.freeze({stowe:{name:'Stowe Mountain Resort',lat:44.53,lon:-72.78,tz:'America/New_York'},tremblant:{name:'Tremblant',lat:46.21,lon:-74.58,tz:'America/Toronto'},brighton:{name:'Mt. Brighton',lat:42.54,lon:-83.81,tz:'America/Detroit'},boyne:{name:'Boyne Mountain',lat:45.16,lon:-84.93,tz:'America/Detroit'},...extra});
 const $=id=>document.getElementById(id),el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e},finite=x=>typeof x==='number'&&Number.isFinite(x),ok=(v,m)=>{if(!v)throw Error(m)},LIMIT=2*1024*1024,DAY=86400000;
 const daynum=s=>Date.parse(s+'T00:00:00Z')/DAY,validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(daynum(s))&&new Date(daynum(s)*DAY).toISOString().slice(0,10)===s,dateFormatters=new Map(),zoneFormatter=(tz,key,opts)=>{
@@ -135,7 +134,6 @@ function parseExtra(raw,id,kind){
  });return {rows:parsed,received:Date.now()};
 }
 async function fetchExtra(id,kind){const response=await fetch(extraURL(id,kind),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});ok(response.ok,'HTTP '+response.status);const raw=await response.text();ok(raw.length<=8*1024*1024,'Response too large');return parseExtra(JSON.parse(raw),id,kind)}
-function reportSlot(id,source){return id+':'+source}
 const SCI_CLAMP=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
 const SCI_HOUR=3600000,SCI_DAY=24*SCI_HOUR;
 function sciWeight(days){return days<=7?1:days<=14?1-(days-7)*.75/7:days<16?.25*(16-days)/2:0}
@@ -146,134 +144,30 @@ function sciAdjustment(a,scale=1){if(!a)return 0;const [t,,snow]=a.values;return
 function sciDay(g,row,saved,scale=1){const {date,days,m}=row;if(days<0||(days<=7&&!finite(m?.score)))return {value:null,kind:'missing',m0:null,m1:null,m2:null};const c=climateAt(g.resort_id,date),h=finite(c?.[1])?c[1]:null,f=days<=16&&finite(m?.score)?m.score:null,a=sciAnomaly(saved,date,days),adj=sciAdjustment(a,scale);let w=f===null?0:h===null?1:sciWeight(days);if(f===null&&h===null)return {value:null,kind:'missing',m0:null,m1:null,m2:null,a,adj:0,w:0,f,h};const m1=w*(f??0)+(1-w)*(h??0),m2=w*(f??0)+(1-w)*SCI_CLAMP((h??0)+adj);const kind=w===1?'forecast':w>0?'blend':a?(a.kind==='weekly'?'weekly':'seasonal'):'history';return {value:SCI_CLAMP(m2),kind,m0:h,m1:SCI_CLAMP(m1),m2:SCI_CLAMP(m2),a,adj:h===null?0:adj,w,f,h}}
 const SCI_LABEL=Object.freeze({forecast:'● Forecast-derived',blend:'◐ Blended estimate',weekly:'◐ Weekly estimate',seasonal:'○ Seasonal estimate',history:'○ Historical only',mixed:'◐ Mixed sources',missing:'— Insufficient evidence'});
 function sciRound(x){return finite(x)?String(Math.round(x/5)*5):'—'}
-const REPORT_API='https://ski-outlook-reports.dotsthewarlock.workers.dev';
-const mountain=new Map(),HOUR=3600000;
-function mountainKey(id,kind){return 'mountain:'+id+':'+kind+(id==='tremblant'?':map':'')}
-function validTerrain(t,n){
- if(!t||!Array.isArray(t.rows)||t.rows.length>500)return;
- const rows=t.rows.filter(r=>Array.isArray(r)&&r.length===5&&str(r[0],120)&&['Green','Blue','Black','DoubleBlack','TerrainPark','Other'].includes(r[1])&&['Open','Closed','Delayed','On hold','Scheduled','Unknown'].includes(r[2])&&(r[3]===null||typeof r[3]==='boolean')&&typeof r[4]==='string'&&r[4].length<=100);
- const total=validTotal(t.total,n),complete=rows.filter(r=>r[2]==='Open').length===n;
- return {rows,total,liftTotal:validTotal(t.liftTotal,0),map:t.map===true,complete,partial:t.partial===true||rows.length!==t.rows.length||!complete||rows.length!==total||t.map===true}
-}
-function validTotal(n,min){return Number.isInteger(n)&&n>0&&n>=min&&n<=5000?n:null}
-function trailText(a){
- const n=a.values.trails,t=a.terrain?.total;
- return n+(t?'/'+t:'')+' trails open today'+(t?' · '+Math.round(100*n/t)+'%':'')
-}
-function liftText(a){
- const n=a.values.lifts,t=validTotal(a.total??a.terrain?.liftTotal,n);
- return n+(t?'/'+t:'')+' lifts open'
-}
-function reportStamp(a){
- return (a.older?'Earlier today · ':'')+(a.retrievalTime?'Map checked ':'Reported ')+a.stamp
-}
-const trailPrefs=new Map(),levelNames={Green:'Green',Blue:'Blue',Black:'Black',DoubleBlack:'Double black'};
-function validLifts(rows){
- if(!Array.isArray(rows)||rows.length>64)return [];
- return rows.filter(l=>l&&Number.isSafeInteger(l.id)&&str(l.name,100)&&str(l.status,32)).map(l=>({
-  id:l.id,name:l.name,status:l.status,area:str(l.area,100)?l.area:'',
-  start:typeof l.start==='string'?l.start:'',end:typeof l.end==='string'?l.end:'',
-  wait:finite(l.wait)&&l.wait>=0&&l.wait<=360?l.wait:null
- }));
-}
-function terrainFit(view){
- const a=view.runs,t=a?.terrain;
- if(!chosen.length)return {note:'All difficulties · weather only'};
- if(!t||a.older||t.partial||!t.complete||t.rows.length!==t.total||t.rows.some(r=>r[2]==='Unknown'||r[1]==='Other'))return {note:'Weather only · terrain data incomplete or out of date'};
- const counts=chosen.map(k=>{
-  const rows=t.rows.filter(r=>r[1]===k);
-  return {k,n:rows.filter(r=>r[2]==='Open').length,total:rows.length,pending:rows.some(r=>!['Open','Closed'].includes(r[2]))};
- });
- if(counts.some(c=>!c.total||c.pending))return {note:'Weather only · selected terrain unconfirmed'};
- const detail=counts.map(c=>levelNames[c.k]+' '+c.n+'/'+c.total).join(' · ');
- const ops=view.ops;
- if(!ops||ops.older||!finite(ops.values.lifts))return {note:'Weather only · lift access unconfirmed'};
- if(!ops.values.lifts){
-  const ls=ops.liftRows;
-  if(ls?.length&&ls.length===t.liftTotal&&ls.every(l=>l.status==='Closed'))return {blocked:true,note:'All lifts reported closed now'};
-  return {note:'Weather only · no lifts confirmed open'};
- }
- if(!counts.some(c=>c.n))return {blocked:true,note:detail+' · none open now'};
+const HOUR=3600000;
+export function terrainFit(view,selection){
+ const fallback={mode:'Weather only',note:'Weather only · current access unconfirmed'};
+ if(view?.closed)return {blocked:true,note:'Lifts closed'};
+ if(!view?.counts||!selection.length)return fallback;
+ const counts=selection.map(k=>view.counts.find(c=>c.k===k));
+ if(counts.some(c=>!c?.total||c.pending))return fallback;
+ if(counts.every(c=>!c.open))return {blocked:true,note:'No selected runs open'};
+ const partial=counts.some(c=>c.open>c.n);
+ if(counts.some(c=>c.open&&!c.n))return {...fallback,note:'Weather only · lift connections incomplete'};
+ const detail=counts.map(c=>c.k.replace('DoubleBlack','Double black')+' '+c.n+'/'+c.total).join(' · ');
  const ratios=counts.map(c=>c.n?0.5+0.5*Math.min(1,Math.max(c.n/c.total/0.8,c.n/8)):0);
- return {factor:ratios.reduce((a,b)=>a+b,0)/ratios.length,note:detail};
+ return {factor:ratios.reduce((a,b)=>a+b,0)/ratios.length,mode:partial?'Provisional':'Outlook',note:(partial?'Verified access only · incomplete connections · ':'Accessible · ')+detail};
 }
-function tripScore(g,row,view){
+function tripScore(g,row,view,selection){
  const q=sciDay(g,row,weather.get(g.resort_id));
  if(row.days!==0||q.kind!=='forecast'||!finite(q.value))return q;
- const fit=terrainFit(view),base=Number(sciRound(q.value));
+ const fit=terrainFit(view,selection),base=Number(sciRound(q.value));
  if(fit.blocked)return {...q,value:null,kind:'missing',blocked:true,reason:fit.note+' · Weather '+base};
- if(!finite(fit.factor))return {...q,reason:fit.note};
+ if(!finite(fit.factor))return {...q,mode:fit.mode,reason:fit.note};
  const value=q.value*fit.factor,delta=base-Number(sciRound(value));
- return {...q,value,reason:fit.note+' · Weather '+base+(delta?' − '+delta+' for limited terrain':' · No penalty'),adjusted:delta>0};
+ return {...q,value,mode:fit.mode,reason:fit.note+' · Weather '+base+(delta?' − '+delta+' for limited terrain':' · No penalty'),adjusted:delta>0};
 }
 
-function boyneSnapshot(x,prev){
- const parts={...prev?.parts};
- for(const [key,fields] of Object.entries({lifts:['lifts'],trails:['trails','groomed'],snow:['base','snow24','snow48','snow7','season'],notes:[]})){
-  const p=x.parts?.[key];
-  if(!p||!finite(p.time)||p.time<=0||p.time>x.checked+300000||p.time<(parts[key]?.time||0))continue;
-  if(key==='notes'){
-   if(str(p.text,1400))parts.notes={time:p.time,text:p.text};
-   continue
-  }
-  const values={};
-  for(const field of fields){
-   const n=p.values?.[field];
-   if(finite(n)&&n>=0&&n<=5000&&(key==='snow'||Number.isInteger(n)))values[field]=n
-  }
-  const surface=key==='snow'&&str(p.surface,100)?p.surface:'';
-  if(key==='snow'?surface||Object.keys(values).length:finite(values[key]))parts[key]={time:p.time,values,surface,terrain:key==='trails'?validTerrain(p.terrain,values.trails):undefined,total:key==='lifts'?validTotal(p.total,values.lifts):undefined}
- }
- ok(Object.keys(parts).length,'Missing Boyne report');
- return {id:'boyne',kind:'ops',checked:x.checked,time:Math.max(...Object.values(parts).map(p=>p.time)),parts}
-}
-function validSnapshot(j,x,now,prev){
- ok(x?.id===j.id&&x.kind===j.kind&&finite(x.time)&&x.time>0&&finite(x.checked)&&x.checked<=now+300000&&x.time<=x.checked+300000,'Invalid report time');
- if(j.id==='boyne')return boyneSnapshot(x,prev);
- const v={};
- for(const k of ['lifts','trails','green','blue','groomed','making','base','snow24','snow48','snow7','season']){
-  const n=x.values?.[k];if(n===undefined)continue;
-  ok(finite(n)&&n>=0&&n<=5000&&(!['lifts','trails','green','blue','groomed','making'].includes(k)||Number.isInteger(n)),'Invalid report field');v[k]=n;
- }
- ok(j.kind==='ops'?finite(v.lifts)&&finite(v.trails):finite(v.base)||finite(v.snow24),'Incomplete report');
- return {liftRows:j.id==='stowe'&&j.kind==='ops'?validLifts(x.liftRows):[],terrain:j.kind==='ops'?validTerrain(x.terrain,v.trails):undefined,time:x.time,checked:x.checked,retrievalTime:x.retrievalTime===true,id:j.id,kind:j.kind,values:v,surface:typeof x.surface==='string'?x.surface.slice(0,65):'',focus:Array.isArray(x.focus)?x.focus.filter(f=>Array.isArray(f)&&f.length===2&&f.every(y=>str(y,72))).slice(0,8):[]};
-}
-function mountainView(id,today,now=Date.now()){
- const tz=RES[id].tz,local=reports.get(reportSlot(id,'official'));
- const parts=id==='boyne'?mountain.get(mountainKey(id,'ops'))?.data?.parts:null;
- const choose=kind=>{
-  let x=parts?parts[kind]:mountain.get(mountainKey(id,kind))?.data;
-  
-  if((kind==='ops'||kind==='snow')&&local&&Date.parse(local.observed_at)>(x?.time||0)&&
-   (kind==='ops'?['lifts','trails']:['snow24','base','snow48']).some(k=>finite(local.values[k])))x={time:Date.parse(local.observed_at),values:local.values};
-  if(!x||localDay(x.time,tz)!==today||now-x.time>12*HOUR)return null;
-  return {...x,older:now-x.time>(['ops','lifts','trails'].includes(kind)?2:6)*HOUR,stamp:new Date(x.time).toLocaleTimeString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'})}
- };
- const lifts=parts&&choose('lifts'),trails=parts&&choose('trails'),notes=parts&&choose('notes');
- const localOps=choose('ops'),snow=choose('snow'),lines=[];
- const useManual=localOps&&localOps.time>=Math.max(lifts?.time||0,trails?.time||0);
- const ops=useManual?localOps:lifts||trails;
- if(parts&&!useManual){
-  if(lifts)lines.push(liftText(lifts)+' · '+reportStamp(lifts));
-  if(trails){
-   const v=trails.values;
-   lines.push(trailText(trails)+' · '+reportStamp(trails));
-   if(finite(v.groomed))lines.push(v.groomed+' groomed resort-wide · May include closed trails')
-  }
- }else if(ops){
-  const v=ops.values,bits=[];
-  if(finite(v.trails))bits.push(trailText(ops));
-  if(finite(v.lifts))bits.push(liftText(ops));
-  for(const [k,name] of [['groomed',ops.terrain?.map?'groomed resort-wide':'groomed'],['making','making snow']])if(finite(v[k]))bits.push(v[k]+' '+name);
-  if(bits.length)lines.push(bits.join(' · ')+' · '+reportStamp(ops));
-  if(ops.focus?.length)lines.push(ops.focus.map(([name,state])=>name+' '+state.toLowerCase()).join(' · '));
- }
- if(snow){
-  const v=snow.values,bits=[snow.surface,finite(v.snow24)?v.snow24+' cm in 24h':'',finite(v.base)?v.base+' cm base':''].filter(Boolean);
-  if(bits.length)lines.push((snow.older?'Earlier snow report ':'Snow report ')+snow.stamp+' · '+bits.join(' · '));
- }
- return {ops,snow,lines,notes,runs:parts&&!useManual?trails:ops}
-}
 async function fetchWeather(id,ensemble){let response=await fetch(requestURL(id,ensemble),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});ok(response.ok,'HTTP '+response.status);let raw=await response.text();ok(raw.length<=8*1024*1024,'Weather response too large');return parseWeather(JSON.parse(raw),ensemble)}
 export {validDate,localDay,daynum}
 const pending=new Map(), attempts=new Map()
@@ -285,37 +179,30 @@ export function update(id,dates,notify){
   if(n<=15)tasks.add('det')
   if(n<=16)tasks.add('ens')
   if(!extra[id]&&n>=8&&n<=183)tasks.add(n<=46?'weekly':'monthly')
-  if(!extra[id]&&n===0)tasks.add('ops')
+
  }
  if(!weather.has(id))weather.set(id,{})
  async function run(kind){
-  if(kind==='ops'){
-   const r=await fetch(REPORT_API+'/'+id+'/ops',{credentials:'omit',signal:AbortSignal.timeout(14000)})
-   if(!r.ok)return
-   const key=mountainKey(id,kind),prev=mountain.get(key)?.data
-   const data=validSnapshot({id,kind},await r.json(),Date.now(),prev)
-   if(!prev||prev.time<=data.time)mountain.set(key,{data})
-  }else weather.get(id)[kind]=['det','ens'].includes(kind)?await fetchWeather(id,kind==='ens'):await fetchExtra(id,kind)
+  weather.get(id)[kind]=['det','ens'].includes(kind)?await fetchWeather(id,kind==='ens'):await fetchExtra(id,kind)
  }
  return Promise.all([...tasks].map(kind=>{
   const key=id+kind
   if(!pending.has(key)&&Date.now()-(attempts.get(key)||0)>60000){
-   const last=weather.get(id)[kind]?.received||mountain.get(mountainKey(id,kind))?.data?.checked
-   if(last&&Date.now()-last<(kind==='ops'?900000:3600000))return
+   const last=weather.get(id)[kind]?.received
+   if(last&&Date.now()-last<3600000)return
    attempts.set(key,Date.now())
    pending.set(key,run(kind).catch(()=>{}).finally(()=>pending.delete(key)))
   }
   return pending.get(key)?.then(notify)
  }))
 }
-export function outlook(id,date,selection,lesson){
- chosen=selection
+export function outlook(id,date,selection,lesson,terrain){
  const tz=RES[id].tz,today=localDay(Date.now(),tz),saved=weather.get(id)
  const days=daynum(date)-daynum(today),m=metrics(saved?.ens,date,tz,lesson)
- const q=tripScore({resort_id:id},{date,days,m},mountainView(id,today))
+ const q=tripScore({resort_id:id},{date,days,m},terrain,selection)
  const det=saved?.det,w=det&&Date.now()-det.received<12*HOUR?det:null
  const daily=metrics(w,date,tz),values=w?.members[0][0].filter((x,i)=>finite(x)&&localDay(w.t[i]*1000,tz)===date)||[]
- return {score:finite(q.value)?sciRound(q.value):null,kind:q.kind,reason:q.reason,metrics:daily||m,
+ return {score:finite(q.value)?sciRound(q.value):null,kind:q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
  low:values.length?Math.min(...values):null,high:values.length?Math.max(...values):null,
  stamp:daily?w.received:m?saved.ens.received:null}
 }

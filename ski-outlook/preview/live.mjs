@@ -32,7 +32,8 @@ export function model(data,feed,now=Date.now()){
  const schedule=boyne&&[feed?.liftTime,feed?.trailTime].some(recent)&&ops?.start&&ops?.end&&ops.start<ops.end;
  const close=schedule?[ops.end,ops.nightEnd].filter(Boolean).sort().at(-1):null;
  const before=schedule&&clock<ops.start;
- const ended=boyne&&(before||(schedule&&(liftFresh||trailFresh)&&clock>=close)||((liftFresh||trailFresh)&&ops?.status==='Closed'));
+ const gap=schedule&&ops.nightStart&&clock>=ops.end&&clock<ops.nightStart;
+ const ended=boyne&&(before||gap||(schedule&&(liftFresh||trailFresh)&&clock>=close)||((liftFresh||trailFresh)&&ops?.status==='Closed'));
  const awaiting=before&&(!liftFresh||!trailFresh);
  // Evening sessions require a current-day extended lift schedule and an explicit night flag.
  const evening=boyne&&clock>=(ops?.nightStart||'17:00');
@@ -49,6 +50,7 @@ export function model(data,feed,now=Date.now()){
  }
  const trails=index(trailFresh?feed.trails:[],['name','status','level','night','restricted','partial'],!!data.tz);
  const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
+ const accessible=new Set();
  const rows=data.lifts.map(l=>{
   const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
   const candidate=keys.length===1?lifts.get(keys[0]):null;
@@ -71,7 +73,10 @@ export function model(data,feed,now=Date.now()){
      continue;
     }
     known.add(level);
-    if(openTrail(record))open.push({name:record.name,level});
+    if(openTrail(record)){
+     open.push({name:record.name,level});
+     if(edges===l.outgoing&&status==='Open'&&l.role!=='transport')accessible.add(record);
+    }
    }
    function count(level){
     const n=open.filter(t=>t.level===level).length;
@@ -101,5 +106,28 @@ export function model(data,feed,now=Date.now()){
  }
  if(feed?.retrievedOnly)parts.push('Partial map · trail access unavailable');
  const excluded=trailFresh?[...trails.values()].filter(t=>t&&(t.restricted||t.partial||t.level==='TerrainPark'&&openTrail(t))):[];
- return {openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ // Full published inventory sizes from the December audit. Fail safely on truncated reports.
+ const records=[...trails.values()];
+ const ski=rows.filter(r=>r.l.role!=='transport');
+ const inHours=ski.some(r=>r.hours&&r.hours[0]<=clock&&clock<r.hours[1]);
+ const active=boyne?schedule&&!before&&!gap&&clock<close:inHours;
+ const complete=liftFresh&&trailFresh&&!feed.retrievedOnly&&feed.lifts.length===rows.length&&
+  !n('Unknown')&&trails.size>=trailMinimum[data.resort]&&records.every(Boolean);
+ let terrain=null;
+ if(active&&liftFresh&&boyne&&ops.status==='Closed')terrain={closed:true};
+ else if(active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&feed.lifts.every(l=>l.status==='Closed'))){
+  if(ski.every(r=>r.status==='Closed'))terrain={closed:true};
+  else if(ski.some(r=>r.status==='Open'&&r.hours&&r.hours[0]<=clock&&clock<r.hours[1])&&
+          (!boyne||ops.status==='Open'&&(!evening||night))){
+   terrain={counts:levels.map(k=>{
+    const group=records.filter(t=>t.level===k&&!t.restricted&&!t.partial);
+    const open=group.filter(openTrail);
+    return {k,total:group.length,n:group.filter(t=>accessible.has(t)).length,open:open.length,
+     pending:group.some(t=>!['Open','Closed'].includes(session(t)))};
+   })};
+  }
+ }
+ return {terrain,openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
+
+const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};

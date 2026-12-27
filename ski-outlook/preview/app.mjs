@@ -1,12 +1,12 @@
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=163'
-import {model,levels,summaryLevels} from './live.mjs?v=164';
+import {model,levels,summaryLevels} from './live.mjs?v=170';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
-import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs'
+import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs?v=170'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function put(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -205,20 +205,26 @@ function trailList(state){
  $('list').innerHTML=items||'<p>No open runs confirmed for these levels.</p>'
 }
 const number=(v,u)=>Number.isFinite(v)?Math.round(v*10)/10+u:''
-function render(){
+function paint(){
  const entry=cache.get(id),data=entry?.data,feed=entry?.feed
  const state=data?model(data,feed):null,live=state?.valid
  const future=day!==today(),operating=tab!=='weather'
- const q=outlook(id,day,[...chosen],lesson),m=q.metrics
+ const scoreFor=d=>outlook(id,d,[...chosen],lesson,state?.terrain)
+ const q=scoreFor(day),m=q.metrics
+ ;[...$('days').children].forEach((b,i)=>{
+  const result=dates[i]===day?q:scoreFor(dates[i])
+  b.lastChild.textContent=result.blocked?'—':result.score?(result.kind==='forecast'?'':'~')+result.score:''
+ })
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
- const score=q.score?'<div><strong>'+q.score+'</strong><small>'+({forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
+ const score=q.blocked?'<div><strong>—</strong><small>Unavailable</small></div>':q.score?'<div><strong>'+q.score+'</strong><small>'+(q.mode||{forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
  $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?(state.note||'Awaiting today’s report').replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):requests.has(id)?'Checking lift report…':'No current lift report'
+ if(q.blocked)$('overview').textContent=q.reason.split(' · ')[0]
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''
   const rows=[['Low / high',[number(q.low,'°C'),number(q.high,'°C')].filter(Boolean).join(' / ')],['Snowfall',number(m?.snow,' cm')],['Previous 72h snow',number(m?.snow72,' cm')],['Peak gusts',number(m?.gust,' km/h')],['Rain',number(m?.rain,' mm')],['Snowmaking window',number(m?.making,' h')]]
-  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')+(q.reason&&!RES[id].report?'<p>'+esc(q.reason)+'</p>':'')
+  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')+(q.reason?'<p>'+esc(q.reason)+'</p>':'')
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
@@ -249,13 +255,6 @@ function frame(){
  ;[...nav.children].forEach((b,i)=>b.onclick=()=>{tab=tabs[i];frame();nav.children[i].focus({preventScroll:true})})
  paint()
 }
-function paint(){
- ;[...$('days').children].forEach((b,i)=>{
-  const q=outlook(id,dates[i],[...chosen],lesson)
-  b.lastChild.textContent=q.score?(q.kind==='forecast'?'':'~')+q.score:''
- })
- render()
-}
 async function json(path){
  const r=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(17000)})
  if(!r.ok)throw Error('Report unavailable')
@@ -274,7 +273,7 @@ function activate(force=false){
    requests.delete(k)
    if(k===id){
     if(e.data)$('report').href=e.data.sources.report
-    if(!e.feed&&tab!=='weather'){tab='weather';frame()}else render()
+    if(!e.feed&&tab!=='weather'){tab='weather';frame()}else paint()
    }
   })
   requests.set(k,task)
@@ -298,7 +297,7 @@ let last=Date.now()
 function tick(){
  if(document.hidden)return
  if(rolling&&day!==today()){chooseDays([today()],true);return}
- if(Date.now()-last>=300000){last=Date.now();activate()}else render()
+ if(Date.now()-last>=300000){last=Date.now();activate()}else paint()
 }
 document.addEventListener('visibilitychange',tick);setInterval(tick,30000)
 activate()
