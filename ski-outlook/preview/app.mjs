@@ -1,4 +1,5 @@
-import {model,levels,summaryLevels} from './live.mjs?v=3';
+import {inventory,seats as seatCount,published} from './inventory.mjs'
+import {model,levels,summaryLevels} from './live.mjs?v=161';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -20,7 +21,7 @@ const clean=a=>[...new Set(a.filter(validDate))].sort().slice(0,61)
 const span=(a,b)=>validDate(a)&&validDate(b)&&b>=a&&daynum(b)-daynum(a)<=60?Array.from({length:daynum(b)-daynum(a)+1},(_,i)=>add(a,i)):[]
 const period=a=>fmt(a[0])+(a.length>1?' – '+fmt(a.at(-1)):'')
 const tabs=['lifts','trails','weather']
-const defaultTab=()=>RES[id].report||day!==today()||dates.length>1?'weather':'lifts'
+const defaultTab=()=>day!==today()||dates.length>1?'weather':'lifts'
 function readLevels(raw){
  const selected=levels.filter(t=>String(raw).toLowerCase().replaceAll('-','').split(',').includes(t.toLowerCase()))
  return new Set(selected.length?selected:levels)
@@ -66,11 +67,11 @@ $('resort').onclick=()=>{
  function filter(){
   const term=$('search').value.trim().toLowerCase()
   const ids=[...new Set([...recent,...Object.keys(RES).sort((a,b)=>name(a).localeCompare(name(b)))])].filter(k=>(name(k)+' '+k+(k==='highlands'?' boyne highlands':'')).toLowerCase().includes(term))
-  $('options').innerHTML=ids.map(k=>'<button class="pick" data-key="'+k+'">'+(k===id?'✓ ':'')+name(k)+'<small>'+(RES[k].report?'Weather':'Lifts + weather')+'</small></button>').join('')||'<p>No resorts found</p>'
+  $('options').innerHTML=ids.map(k=>'<button class="pick" data-key="'+k+'">'+(k===id?'✓ ':'')+name(k)+'<small>'+(k===id?'Selected':'')+'</small></button>').join('')||'<p>No resorts found</p>'
   for(const b of $('options').children)if(b.dataset.key)b.onclick=()=>{
-   const prior=!!RES[id].report;id=b.dataset.key
+   id=b.dataset.key
    if(rolling)day=(dates=[today()])[0]
-   if(RES[id].report||prior)tab=defaultTab()
+
    sheet.close();activate()
   }
  }
@@ -151,8 +152,8 @@ function liftList(state,feed){
   return group.length?'<span class="counts">'+arrow(title==='In'?'up':'down')+group.map(([t,n])=>'<span class="c'+t+'" aria-label="'+title+' '+t+' '+n+'">'+n+'</span>').join('')+'</span>':''
  }
  const runs=state.rows.some(r=>counts(r.incoming,'In')||counts(r.outgoing,'Out'))
- const seats=state.rows.some(r=>r.l.capacity)
- const ride=state.rows.some(r=>r.l.verifiedMedianSec>0)
+ const seats=state.rows.some(r=>seatCount(r.l))
+ const ride=state.rows.some(r=>published(id,r.l))
  const cols=[['Lift','minmax(0,1fr)'],seats&&['Seats','37px'],ride&&['Ride','36px'],timeCol&&['Hours','var(--hours)'],waitCol&&['Wait','var(--wait)'],runs&&['Runs','max-content']].filter(Boolean)
  const width=Math.max(...state.rows.map(r=>[r.incoming,r.outgoing].reduce((n,d)=>{
   const a=summary.map(k=>d.count(k)).filter(x=>x>0)
@@ -170,11 +171,12 @@ function liftList(state,feed){
   const {l,status,hours,wait,incoming,outgoing}=row;
   const hoursText=({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
   const title=status==='Unknown'?'Unconfirmed':status;
-  const spec=[types[l.type],l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
+  const duration=published(id,l)
+  const spec=[types[l.type],l.type==='carpet'?'1 rider':l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
   const html='<details id="row-'+l.id+'"><summary class="grid '+status.replace(' ','')+'"><span class="name"><i role="img" aria-label="'+title+'" title="'+title+'"></i>'+icon(l.type)+'<span>'+esc(l.shortName)+'</span></span>'+
-   (seats?'<span>'+(l.capacity||'')+'</span>':'')+(ride?'<span>'+(l.verifiedMedianSec>0?Math.round(l.verifiedMedianSec/60)+'m':'')+'</span>':'')+
+   (seats?'<span>'+(seatCount(l)||'')+'</span>':'')+(ride?'<span>'+(duration?Math.round(duration[0])+'m':'')+'</span>':'')+
    (timeCol?'<span>'+hoursText+'</span>':'')+(waitCol?'<span>'+(wait==null?'':wait+'m')+'</span>':'')+
-   (runs?'<span class="runs">'+counts(incoming,'In')+counts(outgoing,'Out')+'</span>':'')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+
+   (runs?'<span class="runs">'+counts(incoming,'In')+counts(outgoing,'Out')+'</span>':'')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+(duration?'<a target="_blank" rel="noopener" href="'+duration[1]+'">Published ride · '+duration[0]+' min ↗</a>':'')+
    (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out'))+'</div></details>';
   if(!areas.has(l.area))areas.set(l.area,[]);
   const rank=['Open','On hold','Delayed','Scheduled','Scenic Only','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;
@@ -192,7 +194,7 @@ function liftList(state,feed){
 function trailList(state){
  const items=levels.filter(k=>chosen.has(k)).map(k=>{
   const rows=state.openRuns.filter(t=>t.level===k).sort((a,b)=>a.name.localeCompare(b.name))
-  return rows.length?'<h2>'+dot(k)+' '+labels[levels.indexOf(k)]+'<span>'+rows.length+'</span></h2>'+rows.map(t=>'<div class="stat">'+esc(t.name)+'</div>').join(''):''
+  return rows.length?'<h2>'+dot(k)+' '+labels[levels.indexOf(k)]+'<span>'+rows.length+'</span></h2>'+rows.map(t=>'<div class="stat">'+esc(t.name)+(t.advancedBlue?'<small>Advanced blue</small>':t.area?'<small>'+esc(t.area)+'</small>':'')+'</div>').join(''):''
  }).join('')
  $('list').innerHTML=items||'<p>No open runs confirmed for these levels.</p>'
 }
@@ -205,7 +207,7 @@ function render(){
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
  const score=q.score?'<div><strong>'+q.score+'</strong><small>'+({forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
- $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?state.note.replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):RES[id].report?'Weather only':requests.has(id)?'Checking lift report…':'No current lift report'
+ $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?(state.note||'Awaiting today’s report').replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):requests.has(id)?'Checking lift report…':'No current lift report'
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''
@@ -215,7 +217,7 @@ function render(){
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
  const stamp=!live?'Report unavailable':feed.retrievedOnly?'Map checked '+local(feed.checked):feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh):[reportTime('Lifts',feed.liftTime,state.liftFresh),reportTime('Trails',feed.trailTime,state.trailFresh)].filter(Boolean).join(' · ')
- $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+(live&&stamp?' ET':'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ')+'</span>':'')
+ $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+(live&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ')+'</span>':'')
  if(tab==='lifts')liftList(state,feed)
  else trailList(state)
 }
@@ -224,7 +226,7 @@ function frame(){
  $('resort').textContent=name(id)
  $('date').textContent=dates.length>1?period(dates):day===today()?'Today':day===add(today(),1)?'Tomorrow':fmt(day)
  $('report').href=RES[id].report||cache.get(id)?.data?.sources.report||'../lifts/?resort='+id
- $('filters').hidden=!!RES[id].report
+ $('filters').hidden=false
  $('filters').innerHTML=levels.map((l,i)=>'<button aria-pressed="'+chosen.has(l)+'">'+dot(l).replace('role="img"','aria-hidden="true"')+labels[i]+'</button>').join('')
  ;[...$('filters').children].forEach((b,i)=>b.onclick=()=>{
   const t=levels[i]
@@ -235,7 +237,7 @@ function frame(){
  $('days').innerHTML=dates.length>1?dates.map(d=>'<button aria-pressed="'+(day===d)+'">'+fmt(d)+'<b></b></button>').join(''):''
  ;[...$('days').children].forEach((b,i)=>b.onclick=()=>{day=dates[i];tab='weather';frame()})
  $('days').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'})
- nav.hidden=!!RES[id].report
+ nav.hidden=false
  nav.innerHTML=tabs.map(k=>'<button role="tab" aria-selected="'+(k===tab)+'">'+k[0].toUpperCase()+k.slice(1)+'</button>').join('')
  ;[...nav.children].forEach((b,i)=>b.onclick=()=>{tab=tabs[i];frame();nav.children[i].focus({preventScroll:true})})
  paint()
@@ -254,16 +256,19 @@ async function json(path){
 }
 function activate(force=false){
  const k=id
- if(RES[k].report)tab='weather'
+
  if(!cache.has(k))cache.set(k,{})
  const e=cache.get(k)
- if(!RES[k].report&&!requests.has(k)&&(force||!e.feed||Date.now()-e.feed.checked>=300000)){
-  const task=Promise.all([e.data||json('../data/lifts/'+k+'.json'),json(api+k).catch(()=>null)]).then(([data,feed])=>{
+ if(!requests.has(k)&&(force||!e.feed||Date.now()-e.feed.checked>=300000)){
+  const task=Promise.all([e.data||inventory(k,RES)||json('../data/lifts/'+k+'.json'),json(api+k).catch(()=>null)]).then(([data,feed])=>{
    if(data.resort===k)e.data=data
    e.feed=feed?.resort===k&&Array.isArray(feed.lifts)&&Array.isArray(feed.trails)?feed:null
   }).catch(()=>{e.feed=null}).finally(()=>{
    requests.delete(k)
-   if(k===id){if(e.data)$('report').href=e.data.sources.report;render()}
+   if(k===id){
+    if(e.data)$('report').href=e.data.sources.report
+    if(!e.feed&&tab!=='weather'){tab='weather';frame()}else render()
+   }
   })
   requests.set(k,task)
  }

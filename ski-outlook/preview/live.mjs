@@ -2,11 +2,11 @@ export const levels=['Green','Blue','Black','DoubleBlack'];
 export const summaryLevels=selected=>levels.filter(k=>selected.has(k)).slice(-2);
 const key=s=>s.normalize('NFC').trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLowerCase();
 const fresh=(time,now,minutes)=>Number.isFinite(time)&&time<=now+60000&&time>=now-minutes*60000;
-const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone:'America/Toronto'});
-function index(rows,fields){
+
+function index(rows,fields,byId=false){
  const map=new Map();
  for(const row of rows){
-  const k=key(row.name),prev=map.get(k);
+  const k=byId&&Number.isInteger(row.id)?row.id:key(row.name),prev=map.get(k);
   if(!map.has(k))map.set(k,row);
   else if(!prev||fields.some(f=>prev[f]!==row[f]))map.set(k,null);
  }
@@ -14,12 +14,14 @@ function index(rows,fields){
 }
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
+ const timeZone=data.tz||'America/Toronto';
+ const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone});
  const valid=feed?.resort===data.resort && fresh(feed.checked,now,10);
  const current=t=>valid&&Number.isFinite(t)&&t<=now+60000&&localDay(t)===localDay(now)&&localDay(feed.checked)===localDay(now);
  const liftFresh=!!current(feed?.liftTime),trailFresh=!!current(feed?.trailTime);
- const clock=new Date(now).toLocaleTimeString('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const clock=new Date(now).toLocaleTimeString('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const lifts=index(liftFresh?feed.lifts:[],['id','status','start','end','wait','night']);
- const boyne=data.resort==='boyne';
+ const boyne=['boyne','highlands'].includes(data.resort);
  // Evening sessions require a current-day extended lift schedule and an explicit night flag.
  const ops=feed?.operations;
  const evening=boyne&&clock>=(ops?.nightStart||'17:00');
@@ -35,7 +37,7 @@ export function model(data,feed,now=Date.now()){
   }
   return record.status;
  }
- const trails=index(trailFresh?feed.trails:[],['status','level','night','restricted','partial']);
+ const trails=index(trailFresh?feed.trails:[],['status','level','night','restricted','partial'],!!data.tz);
  const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
  const rows=data.lifts.map(l=>{
   const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
@@ -79,7 +81,7 @@ export function model(data,feed,now=Date.now()){
  if(trailFresh&&(!evening||night)){
   const records=[...trails.values()].filter(Boolean);
   const publicRuns=records.filter(openTrail);
-  if(data.resort==='tremblant'){
+  if(['deervalley','tremblant'].includes(data.resort)){
    parts.push(publicRuns.filter(t=>levels.includes(t.level)).length+' public runs');
   }else parts.push(publicRuns.length+' trails open');
  }
