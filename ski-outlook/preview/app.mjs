@@ -1,4 +1,4 @@
-import {inventory,seats as seatCount,published} from './inventory.mjs'
+import {inventory,seats as seatCount,published} from './inventory.mjs?v=162'
 import {model,levels,summaryLevels} from './live.mjs?v=161';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
@@ -172,11 +172,12 @@ function liftList(state,feed){
   const hoursText=({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
   const title=status==='Unknown'?'Unconfirmed':status;
   const duration=published(id,l)
+  const qualifier=duration?.[2]==='<'?'&lt;':''
   const spec=[types[l.type],l.type==='carpet'?'1 rider':l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
   const html='<details id="row-'+l.id+'"><summary class="grid '+status.replace(' ','')+'"><span class="name"><i role="img" aria-label="'+title+'" title="'+title+'"></i>'+icon(l.type)+'<span>'+esc(l.shortName)+'</span></span>'+
-   (seats?'<span>'+(seatCount(l)||'')+'</span>':'')+(ride?'<span>'+(duration?Math.round(duration[0])+'m':'')+'</span>':'')+
+   (seats?'<span>'+(seatCount(l)||'')+'</span>':'')+(ride?'<span>'+(duration?qualifier+Math.round(duration[0])+'m':'')+'</span>':'')+
    (timeCol?'<span>'+hoursText+'</span>':'')+(waitCol?'<span>'+(wait==null?'':wait+'m')+'</span>':'')+
-   (runs?'<span class="runs">'+counts(incoming,'In')+counts(outgoing,'Out')+'</span>':'')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+(duration?'<a target="_blank" rel="noopener" href="'+duration[1]+'">Published ride · '+duration[0]+' min ↗</a>':'')+
+   (runs?'<span class="runs">'+counts(incoming,'In')+counts(outgoing,'Out')+'</span>':'')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+(duration?'<a target="_blank" rel="noopener" href="'+duration[1]+'">Published ride · '+qualifier+duration[0]+' min ↗</a>':'')+
    (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out'))+'</div></details>';
   if(!areas.has(l.area))areas.set(l.area,[]);
   const rank=['Open','On hold','Delayed','Scheduled','Scenic Only','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;

@@ -175,7 +175,12 @@ deervalley:[
 // Published one-way minutes. Ignore all legacy catalog estimates.
 const dv='https://guides.deervalley.com/culture-guide/'
 const times={
- boyne:{disciples:[3.16,'https://www.boynemountain.com/blogs/disciples-8']},
+ highlands:{2:[3,'https://www.highlandsharborsprings.com/blog/two-years-two-lifts']},
+ breckenridge:{
+  2343:[2.7,'https://www.breckenridge.com/travel-guide/high-alpine-breck.aspx'],
+  5963:[10,'https://www.breckenridge.com/travel-guide/breckenridge-for-beginners.aspx']
+ },
+ boyne:{boyneland:[4,'https://www.boynemountain.com/mountain-stats','<'],disciples:[3.16,'https://www.boynemountain.com/blogs/disciples-8']},
  vail:{5179:[6,'https://news.vailresorts.com/2010-12-02-VAILS-HIGH-NOON-EXPRESS-LIFT-DEBUTS-FRIDAY%2C-DEC-10']},
  whistler:{4080:[11,'https://www.whistler.com/activities/peak-to-peak-gondola/']},
  deervalley:{938:[7.5,dv],980:[15,dv],982:[4.3,dv]}
