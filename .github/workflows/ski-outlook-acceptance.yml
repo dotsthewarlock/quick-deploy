@@ -1,0 +1,26 @@
+name: Ski Outlook connectivity acceptance
+on:
+  push:
+    branches: ['ski-validate-connectivity-174']
+    paths: ['ski-outlook/preview/**','ski-outlook/tests/**','.github/workflows/ski-outlook-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ski-outlook
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check identity and unchanged scoring
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object preview/engine.mjs)" = "7e3732928f85a4f8d587bef7d2881f0c364e9cf0"
+          for f in preview/*.mjs tests/connectivity.mjs; do node --check "$f"; done
+      - name: Synthetic ten-resort acceptance
+        run: node tests/connectivity.mjs

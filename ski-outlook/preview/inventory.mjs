@@ -1,4 +1,3 @@
-import {connections} from './connections.mjs?v=163'
 // Static snapshot from the six official reports, Dec 27 2026. No operational state.
 const stations={
 highlands:[
@@ -186,23 +185,15 @@ const times={
  whistler:{4080:[11,'https://www.whistler.com/activities/peak-to-peak-gondola/']},
  deervalley:{938:[7.5,dv],980:[15,dv],982:[4.3,dv]}
 }
+const transfers=new Set(['breckenridge:5963','whistler:4080','vail:5047'])
 export function inventory(k,registry){
  const rows=stations[k]
  if(!rows)return null
- const trails=Object.create(null)
- function edges(entries){
-  return entries.map(([sourceId,name])=>{
-   const trail=sourceId??name
-   trails[trail]={sourceId,name}
-   return {trail,confidence:'verified'}
-  })
- }
  const lifts=rows.map(([sourceId,name,area,type,capacity])=>{
   const shortName=name.replace(/ - (Blackcomb|Whistler).*/,'').replace(/ (Express|SuperChair|Quad|Triple|Gondola)(?= #|$)/,'')
-  const [incoming,outgoing]=connections[k][sourceId]||[[],[]]
-  return {id:String(sourceId),name,area,type,capacity,sourceId,shortName,aliases:[],incoming:edges(incoming),outgoing:edges(outgoing)}
+  return {id:String(sourceId),name,area,type,capacity,sourceId,shortName,aliases:[],role:transfers.has(k+':'+sourceId)?'transport':'ski'}
  })
- return {resort:k,sources:{report:registry[k].report},tz:registry[k].tz,lifts,trails}
+ return {resort:k,sources:{report:registry[k].report},tz:registry[k].tz,lifts}
 }
 export const seats=l=>l.type==='carpet'?1:l.capacity
 export const published=(k,l)=>times[k]?.[l.id]

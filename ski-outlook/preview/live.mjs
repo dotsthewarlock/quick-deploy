@@ -1,32 +1,11 @@
+import {validate} from './validate.mjs?v=174';
 export const levels=['Green','Blue','Black','DoubleBlack'];
 export const summaryLevels=selected=>levels.filter(k=>selected.has(k)).slice(-2);
-const key=s=>s.normalize('NFC').trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLowerCase();
 const fresh=(time,now,minutes)=>Number.isFinite(time)&&time<=now+60000&&time>=now-minutes*60000;
 
-function index(rows,fields,byId=false){
- const map=new Map();
- for(const row of rows){
-  const k=byId&&Number.isInteger(row.id)?row.id:key(row.name),prev=map.get(k);
-  if(!map.has(k))map.set(k,row);
-  else if(!prev||fields.some(f=>prev[f]!==row[f]))map.set(k,null);
- }
- return map;
-}
-// Preview corrections to the shared Boyne inventory. Winter map, summit by
-// SkyBridge (25), and Boyne's Dec 26 opening report. No inferred return links.
-function boyneInventory(data){
- const trails={...data.trails,pierson:{name:'Pierson',level:'Blue',source:'map'}};
- const lifts=data.lifts.map(l=>{
-  if(l.id==='alpine')return {...l,incoming:l.incoming.filter(e=>e.trail!=='deer-run'),outgoing:l.outgoing.filter(e=>e.trail!=='deer-run')};
-  if(l.id!=='mountain')return l;
-  const summit=['pierson','kirchers-corner'].map(trail=>({trail,confidence:'verified'}));
-  return {...l,outgoing:[...l.outgoing,...summit]};
- });
- return {...data,trails,lifts};
-}
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
- if(data.resort==='boyne')data=boyneInventory(data);
+ const {links,trails:resolved,lifts:publicLifts}=validate(data,feed);
  const timeZone=data.tz||'America/Toronto';
  const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone});
  const boyne=['boyne','highlands'].includes(data.resort);
@@ -36,7 +15,7 @@ export function model(data,feed,now=Date.now()){
  const current=t=>published(t)&&localDay(t)===day&&(boyne||localDay(feed.checked)===day);
  const liftFresh=!!current(feed?.liftTime),trailFresh=!!current(feed?.trailTime);
  const clock=new Date(now).toLocaleTimeString('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
- const lifts=index(liftFresh?feed.lifts:[],['id','status','start','end','wait','night']);
+ const lifts=liftFresh?publicLifts:[];
  const ops=feed?.operations;
  // ReportPal retains the preceding session's statuses overnight. Use the
  // published operating window for closure only; never carry open records forward.
@@ -61,56 +40,39 @@ export function model(data,feed,now=Date.now()){
   }
   return record.status;
  }
- const trails=index(trailFresh?feed.trails:[],['name','status','level','night','restricted','partial'],!!data.tz);
+ const trails=trailFresh?resolved:new Map();
  const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
  const support=new Map();
  const rows=data.lifts.map(l=>{
-  const keys=[l.name,...l.aliases].map(key).filter(k=>lifts.has(k));
-  const candidate=keys.length===1?lifts.get(keys[0]):null;
-  const live=candidate&&(!l.sourceId||candidate.id===l.sourceId)?candidate:null;
+  const link=links.get(l.id);
+  const live=liftFresh?link.lift:null;
   let status=session(live);
   if(status==='Open'&&live.start&&clock<live.start)status='Scheduled';
   if(status==='Open'&&live.end&&clock>=live.end)status='Closed';
   const wait=status==='Open'&&fresh(feed.liftTime,now,10)&&Number.isFinite(live.wait)?live.wait:null;
   const hours=live?.start&&live.end&&live.start<live.end?[live.start,live.end]:null;
-  function direction(edges){
-   const open=[],known=new Set(),unknown=new Set();
-   for(const e of edges){
-    if(e.confidence!=='verified')continue;
-    const t=data.trails[e.trail];
-    const record=trails.get(t.sourceId??key(t.name));
-    if(record&&key(record.name)!==key(t.name))continue;
-    const level=record?.level??(data.resort==='tremblant'?t.level:null);
-    if(!record||!levels.includes(level)||record.restricted||record.partial||!['Open','Closed'].includes(session(record))){
-     if(t.level)unknown.add(t.level);
-     continue;
-    }
-    known.add(level);
-    if(openTrail(record)){
-     open.push({name:record.name,level});
-     // Direct evidence only. A closed supporting lift still belongs in the denominator.
-     if(edges===l.outgoing&&l.role!=='transport'&&status!=='Scenic Only'){
-      if(!support.has(record))support.set(record,new Map());
-      support.get(record).set(l.id,status);
-     }
-    }
+  const available=t=>!!live&&trailFresh&&openTrail(t)&&levels.includes(t.level);
+  if(l.role!=='transport'&&status!=='Scenic Only'&&status!=='Unknown'){
+   // A closed lift stays in the denominator. A linked route never contributes to Out.
+
+   for(const {record:t,via} of [...link.out,...link.support]){
+    if(!available(t)||(via&&!available(via)))continue;
+    if(!support.has(t))support.set(t,new Map());
+    support.get(t).set(l.id,status);
    }
-   function count(level){
-    const n=open.filter(t=>t.level===level).length;
-    return n||((known.has(level)&&!unknown.has(level))?0:null);
-   }
-   return {open,count};
   }
-  return {l,status,wait,hours,incoming:direction(l.incoming),outgoing:direction(l.outgoing)};
+  function direction(records){
+   const open=[];
+   const seen=new Set();
+   if(status==='Open')for(const {record,via} of records){
+    if(!available(record)||(via&&!available(via))||seen.has(record.name))continue;
+    seen.add(record.name);
+    open.push({name:record.name,level:record.level});
+   }
+   return {open,count:level=>open.filter(t=>t.level===level).length||null};
+  }
+  return {l,status,wait,hours,incoming:direction(link.in),outgoing:direction(link.out)};
  });
- // Deer Run is connected, not a direct Out. Boyne FAQ (Uphill Policy)
- // corroborates the summit link. Require the open Kircher's Corner connector.
- if(data.resort==='boyne'){
-  const connector=trails.get(key(data.trails['kirchers-corner'].name));
-  const deer=trails.get(key(data.trails['deer-run'].name));
-  const mountain=support.get(connector)?.get('mountain');
-  if(mountain&&openTrail(deer)&&deer.level==='Green')support.set(deer,new Map([['mountain',mountain]]));
- }
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
  if(ended)parts.push(awaiting?'Closed · Awaiting morning report':'Closed');
@@ -136,11 +98,11 @@ export function model(data,feed,now=Date.now()){
  const ski=rows.filter(r=>r.l.role!=='transport');
  const inHours=ski.some(r=>r.hours&&r.hours[0]<=clock&&clock<r.hours[1]);
  const active=boyne?schedule&&!before&&!gap&&clock<close:inHours;
- const complete=liftFresh&&trailFresh&&!feed.retrievedOnly&&feed.lifts.length===rows.length&&
+ const complete=liftFresh&&trailFresh&&!feed.retrievedOnly&&publicLifts.length===rows.length&&
   !n('Unknown')&&trails.size>=trailMinimum[data.resort]&&records.every(Boolean);
  let terrain=null;
  if(active&&liftFresh&&boyne&&ops.status==='Closed')terrain={closed:true};
- else if(active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&feed.lifts.every(l=>l.status==='Closed'))){
+ else if(active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&publicLifts.every(l=>l.status==='Closed'))){
   if(ski.every(r=>r.status==='Closed'))terrain={closed:true};
   else if(ski.some(r=>r.status==='Open'&&r.hours&&r.hours[0]<=clock&&clock<r.hours[1])&&
           (!boyne||ops.status==='Open'&&(!evening||night))){
