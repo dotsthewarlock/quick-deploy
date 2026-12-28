@@ -226,13 +226,14 @@ function trailList(state){
 }
 const number=(v,u)=>Number.isFinite(v)?Math.round(v*10)/10+u:''
 function paint(){
- const entry=cache.get(id),data=entry?.data,feed=entry?.feed
- const state=data?model(data,feed):null,live=state?.valid
+ const entry=cache.get(id),data=entry?.data,raw=entry?.feed
+ const at=Date.now(),enabled=id===pilot.id
+ const feed=enabled&&raw?{...raw,liftTime:freshAt(raw.liftTime,at,2)?raw.liftTime:null,
+  trailTime:freshAt(raw.trailTime,at,2)?raw.trailTime:null}:raw
+ const state=data?model(data,feed,at):null,live=state?.valid
  const future=day!==today(),operating=tab!=='weather'
  const current=today()
- const at=Date.now()
  const terrainFor=d=>project(data,feed,state,d,daynum(d)-daynum(current),tripTerrain(data,feed,state,d,current,at),lesson,at)
- const enabled=id===pilot.id
  const snow=enabled?snowReport(entry?.report,id,at):null
  const ops=enabled?operations(feed,state,at):null
  function scoreFor(d,v=terrainFor(d)){

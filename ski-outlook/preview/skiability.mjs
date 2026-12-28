@@ -107,7 +107,7 @@ export function assess(input,config=weights){
  const reasons=[view?.notice,scheduled?'Scheduled':days?'Estimated · '+Math.round(share*100)+'% terrain influence':'Reported',
   labels,partial?'limited coverage':null,terrain.liftFit==null?'lift fit unknown':null,
   !days&&snow?.surface,days<=3&&snow?.base!=null?snow.base+' cm base':null,
-  hist?.refreeze?'refreeze risk':hist?.thaw>=48?'sustained thaw':null,q.conflict?'snow reports disagree':null,
+  hist?.refreeze?'refreeze risk':hist?.thaw>=48?'sustained thaw':null,q.conflict?(snow?.conflict?'inconsistent snow totals':'model and snow report differ'):null,
   !snow?'snow report unavailable':null,
   !hist?'weather history missing':hist.hours<168?'short history':null,
   !metricsAvailable(input.metrics)?'weather incomplete':null]

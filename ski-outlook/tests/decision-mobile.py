@@ -26,8 +26,8 @@ def route(r):
  if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
  t=now-86400000 if state=='stale' else now
  if k=='brighton' and state.startswith('pilot'):
-  if state=='pilot-stale':t-=86400000
-  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,context=dict(groomed=4),
+  if state=='pilot-stale':t-=3*3600000
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=now,liftTime=t,trailTime=t,context=dict(groomed=4),
    lifts=[dict(id=i,name=n,status='Open',start='09:00',end='21:00') for i,n in ids[k]['lifts']],
    trails=[dict(id=i,name=n,status='Open',level='Blue' if i in [3293,3294] else 'TerrainPark') for i,n in ids[k]['trails']]))
  ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
@@ -52,7 +52,9 @@ with sync_playwright() as p:
    assert not errors,errors
    assert (snowURL in seen)==(k=='brighton')
    assert any(('past_days=7' if k=='brighton' else 'past_days=4') in u for u in seen if u.startswith('https://api.open-meteo.com/')),(k,seen)
-   if k!='brighton':assert 'confidence' not in page.locator('#basis').inner_text()
+   if k!='brighton':
+    assert 'confidence' not in page.locator('#basis').inner_text()
+    assert 'Skiability' not in page.locator('#stats').inner_text()
    s=page.locator('#list details summary').first
    s.wait_for()
    layout()
