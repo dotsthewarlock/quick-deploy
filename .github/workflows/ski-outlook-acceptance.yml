@@ -1,26 +1,87 @@
-name: Ski Outlook connectivity acceptance
+name: Ski Outlook 174 mobile
 on:
   push:
-    branches: ['ski-validate-connectivity-174']
-    paths: ['ski-outlook/preview/**','ski-outlook/tests/**','.github/workflows/ski-outlook-acceptance.yml']
+    branches: ['ski-validate-174-mobile']
 permissions:
   contents: read
 jobs:
-  synthetic:
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: ski-outlook
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check identity and unchanged scoring
+          fetch-depth: 2
+      - name: Check mobile
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object preview/engine.mjs)" = "7e3732928f85a4f8d587bef7d2881f0c364e9cf0"
-          for f in preview/*.mjs tests/connectivity.mjs; do node --check "$f"; done
-      - name: Synthetic ten-resort acceptance
-        run: node tests/connectivity.mjs
+          test "$(git rev-parse HEAD^)" = "38f64d0526c560e7a8fb0877a4f37a0542c7bd55"
+          git diff --exit-code HEAD^ HEAD -- ski-outlook
+          cd ski-outlook
+          python3 -m venv /tmp/qa
+          source /tmp/qa/bin/activate
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          python -m pip check
+          timeout 120 python -m playwright install --only-shell chromium
+          python -m http.server 8134 --bind 127.0.0.1 >/dev/null 2>&1 &
+          trap 'kill $!' EXIT
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json,datetime
+          ids=json.load(open('tests/identities.json'))
+          assert len(ids)==10
+          base='http://127.0.0.1:8134/'
+          api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/'
+          now=1798390800000
+          errors=[]
+          def route(r):
+           u=r.request.url
+           if u.startswith(base):return r.continue_()
+           k=u.removeprefix(api).split('?')[0]
+           if k not in ids:return r.abort()
+           if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
+           t=now if state=='fresh' else now-86400000
+           ops=dict(status='Open',start='08:00',end='16:00')
+           r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
+          with sync_playwright() as p:
+           b=p.chromium.launch()
+           print('Chromium',b.version)
+           assert b.version=='159.0.8154.6'
+           page=b.new_page(is_mobile=True,has_touch=True,color_scheme='dark',service_workers='block')
+           page.set_default_timeout(5000)
+           page.clock.set_fixed_time(datetime.datetime.fromtimestamp(now/1000,datetime.timezone.utc))
+           page.on('pageerror',lambda e:errors.append(str(e)))
+           page.route('**/*',route)
+           state='fresh'
+           def layout():
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.body).backgroundColor==='rgb(13, 20, 27)'")
+           for w in (320,360,412):
+            page.set_viewport_size(dict(width=w,height=780))
+            for k in ids:
+             page.goto(base+'preview/?resort='+k+'&tab=lifts',wait_until='networkidle')
+             s=page.locator('#list details summary').first
+             s.wait_for()
+             layout()
+             s.tap()
+             assert page.locator('details[open]').count()
+             layout()
+             f=page.locator('#filters button').first
+             a=f.get_attribute('aria-pressed')
+             f.tap()
+             assert a!=f.get_attribute('aria-pressed')
+             layout()
+             page.screenshot(path='/tmp/view.png')
+             assert len(open('/tmp/view.png','rb').read())>5000
+            print('PASS dark lift details filters layout',w,len(ids))
+           page.locator('#resort').tap()
+           page.locator('[data-key=stowe]').tap()
+           page.wait_for_load_state('networkidle')
+           assert 'resort=stowe' in page.url
+           for state in ('stale','missing'):
+            page.goto(base+'preview/?resort=stowe&tab=lifts',wait_until='networkidle')
+            layout()
+            print(state,page.locator('#notice').inner_text(),page.locator('#list').inner_text()[:90])
+           assert not errors,errors
+           b.close()
+          PY
