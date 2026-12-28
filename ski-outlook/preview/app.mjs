@@ -1,13 +1,14 @@
+import {project,conditions} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=175';
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=176';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
-import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs?v=175'
+import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs?v=176'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function put(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -226,24 +227,28 @@ function paint(){
  const state=data?model(data,feed):null,live=state?.valid
  const future=day!==today(),operating=tab!=='weather'
  const current=today()
- const scoreFor=d=>outlook(id,d,[...chosen],lesson,tripTerrain(data,feed,state,d,current))
- const q=scoreFor(day),m=q.metrics
+ const at=Date.now()
+ const terrainFor=d=>project(data,feed,state,d,daynum(d)-daynum(current),tripTerrain(data,feed,state,d,current,at),lesson,at)
+ const scoreFor=(d,v=terrainFor(d))=>outlook(id,d,[...chosen],lesson,v)
+ const view=terrainFor(day),q=scoreFor(day,view),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{
   const result=dates[i]===day?q:scoreFor(dates[i])
-  b.lastChild.textContent=result.blocked?'—':result.score?(result.kind==='forecast'?'':'~')+result.score:''
+  b.lastChild.textContent=result.blocked?'—':result.score?(result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
  })
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
  const score=q.blocked?'<div><strong>—</strong><small>Unavailable</small></div>':q.score?'<div><strong>'+q.score+'</strong><small>'+(q.mode||{forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
  $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?(state.note||'Awaiting today’s report').replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):requests.has(id)?'Checking lift report…':'No current lift report'
- if(q.blocked)$('overview').textContent=q.reason.split(' · ')[0]
+ if(q.blocked&&!future)$('overview').textContent=q.reason.split(' · ')[0]
  $('pick').hidden=true
  $('pick').onclick=null
  const evidence=future?'':state?.pre?'Before opening · ':state?.valid?'Today · ':''
  const checked=state?.liftFresh&&state.trailFresh?local(feed.checked):''
  const stampNote=!future&&tab==='weather'&&q.mode&&q.mode!=='Weather only'&&checked?
   ' · Lift report '+local(feed.liftTime)+' · Trail report '+local(feed.trailTime)+' · Checked '+checked+' local':''
- $('basis').textContent=q.reason?evidence+q.reason+stampNote:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
+ const source=q.mode==='Estimated'?' · Today’s report '+local(view.sourceTime)+' local':''
+ $('basis').textContent=q.reason?evidence+q.reason+stampNote+source:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
+ $('conditions').textContent=tab==='weather'?conditions(feed,state):''
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''

@@ -1,3 +1,4 @@
+import {futureScore} from './prediction.mjs?v=176'
 // Preview snapshot from ski-outlook/index.html @ 7d0dee2. Weather weights preserved. Terrain uses the shared session model.
 const extra={}
 for(const [id,name,lat,lon,zone,report] of [
@@ -169,8 +170,9 @@ function tripScore(g,row,view,selection){
  return applyOperations(q,row,view,selection)
 }
 export function applyOperations(q,row,view,selection){
+ if(row.days>0)return futureScore(q,row,view,selection,terrainFit,sciRound);
  if(row.days<0||q.kind!=='forecast'||!finite(q.value))return q;
- if((row.days>0||view?.scheduled)&&(!view?.scheduled||view.date!==row.date))
+ if(view?.scheduled&&view.date!==row.date)
   return {...q,mode:'Weather only',reason:'No confirmed schedule for this date'};
  const fit=terrainFit(view,selection),base=Number(sciRound(q.value));
  if(fit.blocked)return {...q,value:null,kind:'missing',blocked:true,reason:fit.note+' · Weather '+base};

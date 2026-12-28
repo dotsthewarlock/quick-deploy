@@ -1,3 +1,4 @@
+import {datedPlan} from './prediction.mjs?v=176';
 import {hasHours,plannedOut,scheduleFit} from './decision.mjs?v=175';
 import {validate} from './validate.mjs?v=174';
 export const levels=['Green','Blue','Black','DoubleBlack'];
@@ -132,15 +133,13 @@ export function model(data,feed,now=Date.now()){
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
 
-// Current workers publish today only. Never project today's feed onto a trip.
+// Exact plans only. Estimates are computed separately from live counts.
 export function tripTerrain(data,feed,state,date,today,now=Date.now()){
  if(date===today)return state?.terrain
- if(date<today||!data||!state?.valid||!Array.isArray(feed?.schedules))return null
- const plans=feed.schedules.filter(p=>p?.date===date&&p.resort===data.resort)
- if(plans.length!==1)return null
- const p=plans[0]
- if(p.confirmed!==true||p.retrievedOnly||!fresh(p.checked,now,10)||!Array.isArray(p.lifts)||!Array.isArray(p.trails))return null
- if(!p.lifts.every(l=>l&&['Scheduled','Closed','Scenic Only'].includes(l.status))||
-    !p.trails.every(t=>t&&['Scheduled','Closed'].includes(t.status)))return null
+ if(date<today||!state?.valid)return null
+ const p=datedPlan(data,feed,date,now)
+ if(!p||!Array.isArray(p.lifts)||!Array.isArray(p.trails))return null
+ if(!p.lifts.every(l=>l&&typeof l.name==='string'&&['Scheduled','Closed','Scenic Only'].includes(l.status))||
+    !p.trails.every(t=>t&&typeof t.name==='string'&&['Scheduled','Closed'].includes(t.status)))return null
  return scheduleFit(data,validate(data,p),levels,trailMinimum[data.resort],date)
 }

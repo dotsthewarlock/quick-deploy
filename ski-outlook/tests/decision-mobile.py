@@ -20,7 +20,7 @@ def route(r):
  if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
  t=now-86400000 if state=='stale' else now
  ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
- r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
+ r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,context={'groomed':7,'snowmaking':2},schedules=[dict(resort=k,date='2026-12-28',checked=t,confirmed=True,operations=dict(status='Closed'))] if state=='closure' else [],lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
 with sync_playwright() as p:
  b=p.chromium.launch()
  print('Chromium',b.version)
@@ -75,8 +75,18 @@ with sync_playwright() as p:
   page.get_by_role('tab',name='Trails').tap()
   if state=='early':assert 'Before opening' in page.locator('#list').inner_text()
   layout()
- page.goto(base+'preview/?resort=stowe&tab=weather&dates=2026-12-28',wait_until='networkidle')
- assert 'No confirmed schedule' in page.locator('#basis').inner_text()
- assert page.locator('#pick').is_hidden()
+ for w in (320,360,412):
+  page.set_viewport_size(dict(width=w,height=780))
+  for state,expected in [('fresh','80% terrain influence'),('closure','Confirmed mountain closure'),('stale','No reliable terrain estimate')]:
+   page.goto(base+'preview/?resort=stowe&levels=green&tab=weather&dates=2026-12-28',wait_until='networkidle')
+   basis=page.locator('#basis').inner_text()
+   print('Outlook',w,state,basis)
+   assert expected in basis,basis
+   assert page.locator('#pick').is_hidden()
+   if state=='fresh':
+    assert 'Estimated' in page.locator('#stats').inner_text()
+    assert 'Groomed' in page.locator('#conditions').inner_text()
+   if state=='stale':assert not page.locator('#conditions').inner_text()
+   layout()
  assert not errors,errors
  b.close()

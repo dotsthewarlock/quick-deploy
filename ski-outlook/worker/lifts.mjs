@@ -27,11 +27,16 @@ const trail=(label,state,level)=>({name:name(label),status:status(state),level:t
 function check(ok){if(!ok)throw Error('invalid report')}
 export function parse(resort,raw,checked){
  let lifts,trails,liftTime,trailTime,operations;
+ const context={};
+ function countFlags(rows,field,key){
+  if(rows.length&&rows.every(t=>typeof t?.[field]==='boolean'))context[key]=rows.filter(t=>t[field]).length;
+ }
  if(Object.hasOwn(vail,resort)){
   const match=[...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[^\r\n]+?\});/g)].at(-1);
   const d=JSON.parse(match[1]);
   check(d.ResortId===vail[resort] && d.IsSuccessful===true);
   liftTime=trailTime=stamp(d.Date);
+  countFlags(d.GroomingAreas.flatMap(a=>a.Trails),'IsGroomed','groomed');
   lifts=d.Lifts.map(l=>lift(l.Name,l.Status,l.OpenTime,l.CloseTime,l.WaitTimeInMinutes,l.Id));
   trails=d.GroomingAreas.flatMap(a=>a.Trails.map(t=>({...trail(t.Name,t.IsOpen===true?'Open':t.IsOpen===false?'Closed':null,t.Difficulty),
    id:t.Id,area:name(a.Name),restricted:/staff only|ski school only|race only|private event/i.test(t.TrailInfo||''),partial:/partial|upper only|lower only/i.test(t.TrailInfo||'')} )));
@@ -39,18 +44,26 @@ export function parse(resort,raw,checked){
   const d=JSON.parse(raw);
   if(resort==='stowe'){
    liftTime=trailTime=stamp(d.time);
+   countFlags(d.trails,'groomed','groomed');
    lifts=d.lifts.map(l=>lift(l.name,l.status,l.start,l.end,l.wait,l.id));
    trails=d.trails.map(t=>trail(t.name,t.open===true?'Open':t.open===false?'Closed':null,t.level));
   }else if(resort==='tremblant'){
    check(d.id===1711&&d.client?.id===837&&d.client.active===true);
    liftTime=trailTime=checked;
    lifts=d.lifts.map(l=>lift(l.name,l.status));
+   if(Array.isArray(d.trails)){
+    countFlags(d.trails,'snowmaking','snowmaking');
+    countFlags(d.trails,'groomed','groomed');
+   }
    // A map-only result cannot confirm access restrictions. Keep lift status only.
    trails=[];
   }else if(Object.hasOwn(reportPal,resort)){
    check(d.name===reportPal[resort]);
    const a=d.facilities.areas.area.find(x=>x.name===reportPal[resort]);
    liftTime=stamp(d.liftsUpdated);trailTime=stamp(d.trailsUpdated);
+   const totals=d.currentConditions?.resortwide;
+   const n=totals?.numTrailsGroomed;
+   if(Number.isInteger(n)&&n>=0&&Number.isInteger(totals.numTrailsTotal)&&n<=totals.numTrailsTotal)context.groomed=n;
    const ops=d.operations||{};
    operations={status:status(ops.resortStatus),start:time(ops.openTime),end:time(ops.closeTime),nightStart:time(ops.nightOpenTime),nightEnd:time(ops.nightCloseTime)};
    lifts=a.lifts.lift.map(l=>({...lift(l.name,l.status,l.openTime,l.closeTime,null,l.id),night:status(l.nightStatus)}));
@@ -58,7 +71,7 @@ export function parse(resort,raw,checked){
   }
  }
  check(lifts.length>0&&lifts.length<=100&&trails.length<=1000);
- return {resort,checked,operations,liftTime,trailTime:resort==='tremblant'?null:trailTime,retrievedOnly:resort==='tremblant',lifts:lifts.filter(l=>l.name),trails:trails.filter(t=>t.name)};
+ return {resort,checked,operations,...(Object.keys(context).length?{context}:{}),liftTime,trailTime:resort==='tremblant'?null:trailTime,retrievedOnly:resort==='tremblant',lifts:lifts.filter(l=>l.name),trails:trails.filter(t=>t.name)};
 }
 // Same public report, resort and language as the TELUS English widget.
 // Keep widget configuration server-side. Never return upstream URLs or errors.
