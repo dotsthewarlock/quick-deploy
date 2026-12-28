@@ -1,4 +1,4 @@
-import {snowReport,history,operations} from './evidence.mjs?v=180'
+import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180'
 import {assess} from './skiability.mjs?v=180'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions} from './prediction.mjs?v=176'
@@ -240,7 +240,7 @@ function paint(){
   if(!enabled)return base
   const days=daynum(d)-daynum(current)
   const {w,anchor,tz,wet,stop}=sessionWeather(id,d,lesson,at)
-  const hist=days>=0&&days<=14?history(w,anchor,at,tz,wet,stop):null
+  const hist=days>=0&&days<=14?weatherHistory(w,anchor,at,tz,wet,stop):null
   const result=assess({snow,hist,ops,metrics:base.metrics,view:v,days,chosen:[...chosen]})
   return {...base,...result,hist}
  }

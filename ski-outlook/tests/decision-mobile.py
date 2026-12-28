@@ -49,8 +49,9 @@ with sync_playwright() as p:
   for k in ids:
    seen.clear()
    page.goto(base+'preview/?resort='+k+'&tab=lifts&levels=green,blue',wait_until='networkidle')
+   assert not errors,errors
    assert (snowURL in seen)==(k=='brighton')
-   assert any(('past_days=7' if k=='brighton' else 'past_days=4') in u for u in seen if u.startswith('https://api.open-meteo.com/'))
+   assert any(('past_days=7' if k=='brighton' else 'past_days=4') in u for u in seen if u.startswith('https://api.open-meteo.com/')),(k,seen)
    if k!='brighton':assert 'confidence' not in page.locator('#basis').inner_text()
    s=page.locator('#list details summary').first
    s.wait_for()
