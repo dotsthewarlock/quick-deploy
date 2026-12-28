@@ -151,22 +151,27 @@ export function terrainFit(view,selection){
  if(!view?.counts||!selection.length)return fallback;
  const counts=selection.map(k=>view.counts.find(c=>c.k===k));
  if(counts.some(c=>!c?.total||c.pending))return fallback;
- if(counts.every(c=>!c.n))return {blocked:true,note:'No selected runs open'};
+ if(counts.every(c=>!c.n))return {blocked:true,note:view.scheduled?'No selected runs scheduled':'No selected runs open'};
  const detail=counts.map(c=>c.k.replace('DoubleBlack','Double black')+' '+c.n+'/'+c.total).join(' · ');
  const ratios=counts.map(c=>c.n?0.5+0.5*Math.min(1,Math.max(c.n/c.total/0.8,c.n/8)):0);
  const runs=ratios.reduce((a,b)=>a+b,0)/ratios.length;
- const runOnly={factor:runs,mode:'Runs only',note:detail+' · Lift coverage incomplete'};
+ const runOnly={factor:runs,mode:view.scheduled?'Scheduled runs':'Runs only',note:detail+' · Lift coverage incomplete'};
  if(counts.some(c=>!c.lifts))return runOnly;
  const lifts=new Map();
  for(const c of counts)for(const [id,status] of c.lifts)lifts.set(id,status);
  if(!lifts.size||[...lifts.values()].includes('Unknown'))return runOnly;
- const open=[...lifts.values()].filter(s=>s==='Open').length;
- return {factor:.75*runs+.25*(open/lifts.size),mode:'Runs + lifts',
-  note:detail+' · Supporting lifts '+open+'/'+lifts.size};
+ const open=[...lifts.values()].filter(s=>s===(view.scheduled?'Scheduled':'Open')).length;
+ return {factor:.75*runs+.25*(open/lifts.size),mode:view.scheduled?'Scheduled':'Runs + lifts',
+  note:detail+(view.scheduled?' · Scheduled lifts ':' · Supporting lifts ')+open+'/'+lifts.size};
 }
 function tripScore(g,row,view,selection){
  const q=sciDay(g,row,weather.get(g.resort_id));
- if(row.days!==0||q.kind!=='forecast'||!finite(q.value))return q;
+ return applyOperations(q,row,view,selection)
+}
+export function applyOperations(q,row,view,selection){
+ if(row.days<0||q.kind!=='forecast'||!finite(q.value))return q;
+ if((row.days>0||view?.scheduled)&&(!view?.scheduled||view.date!==row.date))
+  return {...q,mode:'Weather only',reason:'No confirmed schedule for this date'};
  const fit=terrainFit(view,selection),base=Number(sciRound(q.value));
  if(fit.blocked)return {...q,value:null,kind:'missing',blocked:true,reason:fit.note+' · Weather '+base};
  if(!finite(fit.factor))return {...q,mode:fit.mode,reason:fit.note};

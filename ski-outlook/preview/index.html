@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Ski Outlook · Explore</title>
+<meta name="robots" content="noindex"><title>Ski Outlook · Explore</title><meta name="application-version" content="1.7.5">
 <style>
 *{box-sizing:border-box}body{margin:0;color-scheme:dark;background:#0d141b;color:#eef5fc;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:520px;margin:auto;padding:12px 12px 36px}header,.bar,.line,.name,footer,.counts{display:flex;align-items:center;gap:6px}
@@ -81,6 +81,8 @@ button{border-radius:24px;font-weight:550}button:hover,summary:hover{background-
 #stats{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:15px}
 #stats strong{font-size:27px;line-height:1.1;color:#b7defe;letter-spacing:-1px}
 #stats small,.stat small{display:block;font-size:11px;color:#c1cfdb}
+#basis:not(:empty){font-size:12px;line-height:1.4;color:#c4d7e8;margin-top:4px}
+#pick:not([hidden]){display:block;width:100%;margin-top:8px;padding:8px 12px;background:#b6e6ff;color:#082d40;text-align:left;border-radius:16px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 #overview{margin-top:7px;font-size:12px;color:#d3deea}
 nav{display:flex;border-bottom:1px solid #33404c}
 nav button{background:none;border-radius:0;color:var(--muted);flex:1;position:relative;font-size:14px}
@@ -112,7 +114,7 @@ input{background:#10171e;color:#eaf2ff;padding:10px;border:1px solid #506675;wid
 <div class="bar"><button id="resort"></button><button id="date"></button><button id="trips">🗓️ Trips</button></div>
 <div id="filters" class="line" aria-label="Terrain"></div>
 <div id="days"></div>
-<section id="summary"><div id="stats"></div><div id="overview"></div></section>
+<section id="summary"><div id="stats"></div><div id="overview"></div><div id="basis"></div><button id="pick" type="button" hidden></button></section>
 <nav role="tablist" aria-label="Mountain"></nav>
 <section id="body" role="tabpanel">
 <div class="pin"><div id="notice"></div><div id="head" class="grid head"></div></div>
@@ -120,4 +122,4 @@ input{background:#10171e;color:#eaf2ff;padding:10px;border:1px solid #506675;wid
 <div id="bottom"><a id="report" target="_blank" rel="noopener">Resort report ↗</a><button id="refresh">Refresh</button><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>
 </main>
 <dialog aria-labelledby="heading"><div class="bar"><h3 id="heading"></h3><button id="close" aria-label="Close">✕</button></div><div id="sheet"></div></dialog>
-<script type="module" src="app.mjs?v=174"></script></html>
+<script type="module" src="app.mjs?v=175"></script></html>

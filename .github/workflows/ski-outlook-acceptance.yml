@@ -1,14 +1,13 @@
-name: Ski Outlook connectivity acceptance
+name: Ski Outlook v1.7.5 decision support
 on:
   push:
-    branches: ['ski-validate-connectivity-174']
-    paths: ['ski-outlook/preview/**','ski-outlook/tests/**','.github/workflows/ski-outlook-acceptance.yml']
+    branches: ['ski-validate-decision-175']
 permissions:
   contents: read
 jobs:
   synthetic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 9
     defaults:
       run:
         working-directory: ski-outlook
@@ -16,11 +15,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check identity and unchanged scoring
+          fetch-depth: 0
+      - name: Candidate and unchanged mapping contracts
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object preview/engine.mjs)" = "7e3732928f85a4f8d587bef7d2881f0c364e9cf0"
-          for f in preview/*.mjs tests/connectivity.mjs; do node --check "$f"; done
-      - name: Synthetic ten-resort acceptance
-        run: node tests/connectivity.mjs
+          git diff --exit-code 38f64d0526c560e7a8fb0877a4f37a0542c7bd55 HEAD -- preview/{connections,validate,inventory}.mjs data worker tests/{connectivity.mjs,identities.json}
+          for f in preview/*.mjs tests/decision.mjs; do node --check "$f"; done
+          node tests/connectivity.mjs
+          node tests/decision.mjs
+      - name: Mobile dark mode and decision flows
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/qa
+          source /tmp/qa/bin/activate
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          python -m pip check
+          timeout 120 python -m playwright install --only-shell chromium
+          python -m http.server 8134 --bind 127.0.0.1 >/dev/null 2>&1 &
+          trap 'kill $!' EXIT
+          python tests/decision-mobile.py

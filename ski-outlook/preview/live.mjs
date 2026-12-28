@@ -1,3 +1,4 @@
+import {hasHours,plannedOut,scheduleFit} from './decision.mjs?v=175';
 import {validate} from './validate.mjs?v=174';
 export const levels=['Green','Blue','Black','DoubleBlack'];
 export const summaryLevels=selected=>levels.filter(k=>selected.has(k)).slice(-2);
@@ -5,7 +6,8 @@ const fresh=(time,now,minutes)=>Number.isFinite(time)&&time<=now+60000&&time>=no
 
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
- const {links,trails:resolved,lifts:publicLifts}=validate(data,feed);
+ const validation=validate(data,feed);
+ const {links,trails:resolved,lifts:publicLifts}=validation;
  const timeZone=data.tz||'America/Toronto';
  const localDay=n=>new Date(n).toLocaleDateString('en-CA',{timeZone});
  const boyne=['boyne','highlands'].includes(data.resort);
@@ -40,17 +42,23 @@ export function model(data,feed,now=Date.now()){
   }
   return record.status;
  }
+ const windows=data.lifts.filter(l=>l.role!=='transport').map(l=>links.get(l.id).lift)
+  .filter(l=>hasHours(l)&&['Scheduled','Open'].includes(l.status));
+ const pre=liftFresh&&!feed.retrievedOnly&&windows.length>0&&windows.every(l=>clock<l.start)&&
+  (boyne?before&&ops.status!=='Closed':!publicLifts.some(l=>l.status==='Open'&&!hasHours(l)));
  const trails=trailFresh?resolved:new Map();
- const openTrail=t=>t&&!t.restricted&&!t.partial&&session(t)==='Open';
+ const openTrail=t=>!pre&&t&&!t.restricted&&!t.partial&&session(t)==='Open';
  const support=new Map();
  const rows=data.lifts.map(l=>{
   const link=links.get(l.id);
   const live=liftFresh?link.lift:null;
   let status=session(live);
+  if(pre&&hasHours(live)&&['Open','Scheduled'].includes(live.status))status='Scheduled';
+  if(status==='Open'&&!hasHours(live)&&data.resort==='tremblant')status='Unknown';
   if(status==='Open'&&live.start&&clock<live.start)status='Scheduled';
-  if(status==='Open'&&live.end&&clock>=live.end)status='Closed';
+  if(['Scheduled','Open'].includes(status)&&live.end&&clock>=live.end)status='Closed';
   const wait=status==='Open'&&fresh(feed.liftTime,now,10)&&Number.isFinite(live.wait)?live.wait:null;
-  const hours=live?.start&&live.end&&live.start<live.end?[live.start,live.end]:null;
+  const hours=hasHours(live)?[live.start,live.end]:null;
   const available=t=>!!live&&trailFresh&&openTrail(t)&&levels.includes(t.level);
   if(l.role!=='transport'&&status!=='Scenic Only'&&status!=='Unknown'){
    // A closed lift stays in the denominator. A linked route never contributes to Out.
@@ -71,20 +79,22 @@ export function model(data,feed,now=Date.now()){
    }
    return {open,count:level=>open.filter(t=>t.level===level).length||null};
   }
-  return {l,status,wait,hours,incoming:direction(link.in),outgoing:direction(link.out)};
+  const planned=status==='Scheduled'&&hours&&clock<live.start&&trailFresh&&!feed.retrievedOnly?plannedOut(link):[];
+  return {l,status,wait,hours,planned,incoming:direction(link.in),outgoing:direction(link.out)};
  });
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
- if(ended)parts.push(awaiting?'Closed · Awaiting morning report':'Closed');
+ if(pre)parts.push(n('Scheduled')+' scheduled · Before opening');
+ else if(ended)parts.push(awaiting?'Closed · Awaiting morning report':'Closed');
  else if(boyne&&valid&&(!liftFresh||!trailFresh))parts.push('Awaiting current report');
  if(night)parts.push('Night skiing');
- if(liftFresh&&!ended){
+ if(liftFresh&&!ended&&!pre){
   parts.push(n('Open')+' open');
   if(n('Scheduled'))parts.push(n('Scheduled')+' scheduled');
   if(n('Scenic Only'))parts.push(n('Scenic Only')+' scenic');
   if(n('Unknown'))parts.push(n('Unknown')+' unconfirmed');
  }
- if(trailFresh&&!ended&&(!evening||night)){
+ if(trailFresh&&!pre&&!ended&&(!evening||night)){
   const records=[...trails.values()].filter(Boolean);
   const publicRuns=records.filter(openTrail);
   if(['deervalley','tremblant'].includes(data.resort)){
@@ -100,9 +110,9 @@ export function model(data,feed,now=Date.now()){
  const active=boyne?schedule&&!before&&!gap&&clock<close:inHours;
  const complete=liftFresh&&trailFresh&&!feed.retrievedOnly&&publicLifts.length===rows.length&&
   !n('Unknown')&&trails.size>=trailMinimum[data.resort]&&records.every(Boolean);
- let terrain=null;
+ let terrain=pre&&trailFresh?scheduleFit(data,validation,levels,trailMinimum[data.resort],day):null;
  if(active&&liftFresh&&boyne&&ops.status==='Closed')terrain={closed:true};
- else if(active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&publicLifts.every(l=>l.status==='Closed'))){
+ else if(!pre&&active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&publicLifts.every(l=>l.status==='Closed'))){
   if(ski.every(r=>r.status==='Closed'))terrain={closed:true};
   else if(ski.some(r=>r.status==='Open'&&r.hours&&r.hours[0]<=clock&&clock<r.hours[1])&&
           (!boyne||ops.status==='Open'&&(!evening||night))){
@@ -117,7 +127,20 @@ export function model(data,feed,now=Date.now()){
    })};
   }
  }
- return {terrain,openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ return {terrain,pre,openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
+
+// Current workers publish today only. Never project today's feed onto a trip.
+export function tripTerrain(data,feed,state,date,today,now=Date.now()){
+ if(date===today)return state?.terrain
+ if(date<today||!data||!state?.valid||!Array.isArray(feed?.schedules))return null
+ const plans=feed.schedules.filter(p=>p?.date===date&&p.resort===data.resort)
+ if(plans.length!==1)return null
+ const p=plans[0]
+ if(p.confirmed!==true||p.retrievedOnly||!fresh(p.checked,now,10)||!Array.isArray(p.lifts)||!Array.isArray(p.trails))return null
+ if(!p.lifts.every(l=>l&&['Scheduled','Closed','Scenic Only'].includes(l.status))||
+    !p.trails.every(t=>t&&['Scheduled','Closed'].includes(t.status)))return null
+ return scheduleFit(data,validate(data,p),levels,trailMinimum[data.resort],date)
+}

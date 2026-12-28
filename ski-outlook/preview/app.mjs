@@ -1,12 +1,13 @@
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
-import {model,levels,summaryLevels} from './live.mjs?v=174';
+import {priority} from './decision.mjs?v=175'
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=175';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
-import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs?v=171'
+import {RES,validDate,localDay,daynum,update,outlook} from './engine.mjs?v=175'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function put(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -172,6 +173,7 @@ function liftList(state,feed){
   return !names.length?'':'<div class="group"><b>'+label+'</b> '+(names.join(' · ')||'')+'</div>';
  }
  const areas=new Map();
+ let best=null;
  for(const row of state.rows){
   const {l,status,hours,wait,incoming,outgoing}=row;
   const hoursText=({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
@@ -183,9 +185,10 @@ function liftList(state,feed){
    (seats?'<span>'+(seatCount(l)||'')+'</span>':'')+(ride?'<span>'+(duration?qualifier+Math.round(duration[0])+'m':'')+'</span>':'')+
    (timeCol?'<span>'+hoursText+'</span>':'')+(waitCol?'<span>'+(wait==null?'':wait+'m')+'</span>':'')+
    (runs?'<span class="runs">'+counts(incoming,'In')+counts(outgoing,'Out')+'</span>':'')+'</summary><div class="info"><strong>'+esc(l.name)+'</strong> · '+title+(hours?' · '+hours.join('–'):'')+'<p>'+spec+'</p>'+(duration?'<a target="_blank" rel="noopener" href="'+duration[1]+'">Published ride · '+qualifier+duration[0]+' min ↗</a>':'')+
-   (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out'))+'</div></details>';
+   (l.role==='transport'?'Transfer only':list(incoming,'In')+list(outgoing,'Out')+list({open:row.planned},'Scheduled out'))+'</div></details>';
   if(!areas.has(l.area))areas.set(l.area,[]);
-  const rank=['Open','On hold','Delayed','Scheduled','Scenic Only','Unknown','Closed'].indexOf(status)*100-outgoing.open.filter(t=>chosen.has(t.level)).length;
+  const {rank,n,recommended}=priority(row,chosen);
+  if(recommended&&(!best||rank<best.rank))best={rank,n,l,status,hours};
   areas.get(l.area).push({status,rank,html});
  }
  $('list').innerHTML=[...areas].sort((a,b)=>Math.min(...a[1].map(x=>x.rank))-Math.min(...b[1].map(x=>x.rank))).map(([area,rows])=>{
@@ -195,6 +198,19 @@ function liftList(state,feed){
   const note=known.length?open+'/'+rows.length+' open'+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+' unknown':''):'No status';
   return '<h2>'+esc(area)+'<span>'+note+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(x=>x.html).join('');
  }).join('');
+ if(best){
+  const {l,n,status,hours}=best
+  const pick=$('pick')
+  const label=status==='Open'?'Open now':'Scheduled '+hours[0]
+  pick.textContent=label+' · '+l.shortName+' · '+n+' selected '+(n===1?'run':'runs')+' out'
+  pick.hidden=false
+  pick.onclick=()=>{
+   const detail=$('row-'+l.id)
+   detail.open=true
+   detail.querySelector('summary').focus({preventScroll:true})
+   detail.scrollIntoView({block:'center'})
+  }
+ }
  for(const id of expanded)if($(id))$(id).open=true;
 }
 function trailList(state){
@@ -202,14 +218,15 @@ function trailList(state){
   const rows=state.openRuns.filter(t=>t.level===k).sort((a,b)=>a.name.localeCompare(b.name))
   return rows.length?'<h2>'+dot(k)+' '+labels[levels.indexOf(k)]+'<span>'+rows.length+'</span></h2>'+rows.map(t=>'<div class="stat">'+esc(t.name)+(t.advancedBlue?'<small>Advanced blue</small>':t.area?'<small>'+esc(t.area)+'</small>':'')+'</div>').join(''):''
  }).join('')
- $('list').innerHTML=items||'<p>No open runs confirmed for these levels.</p>'
+ $('list').innerHTML=items||(state.pre?'<p>Before opening · No live runs confirmed.</p>':'<p>No open runs confirmed for these levels.</p>')
 }
 const number=(v,u)=>Number.isFinite(v)?Math.round(v*10)/10+u:''
 function paint(){
  const entry=cache.get(id),data=entry?.data,feed=entry?.feed
  const state=data?model(data,feed):null,live=state?.valid
  const future=day!==today(),operating=tab!=='weather'
- const scoreFor=d=>outlook(id,d,[...chosen],lesson,state?.terrain)
+ const current=today()
+ const scoreFor=d=>outlook(id,d,[...chosen],lesson,tripTerrain(data,feed,state,d,current))
  const q=scoreFor(day),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{
   const result=dates[i]===day?q:scoreFor(dates[i])
@@ -220,11 +237,17 @@ function paint(){
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
  $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?(state.note||'Awaiting today’s report').replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):requests.has(id)?'Checking lift report…':'No current lift report'
  if(q.blocked)$('overview').textContent=q.reason.split(' · ')[0]
+ $('pick').hidden=true
+ $('pick').onclick=null
+ const evidence=future?'':state?.pre?'Before opening · ':state?.valid?'Today · ':''
+ const checked=Number.isFinite(feed?.checked)?local(feed.checked):''
+ const stampNote=!future&&tab==='weather'&&q.mode&&q.mode!=='Weather only'&&checked?' · Checked '+checked+' local':''
+ $('basis').textContent=q.reason?evidence+q.reason+stampNote:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''
   const rows=[['Low / high',[number(q.low,'°C'),number(q.high,'°C')].filter(Boolean).join(' / ')],['Snowfall',number(m?.snow,' cm')],['Previous 72h snow',number(m?.snow72,' cm')],['Peak gusts',number(m?.gust,' km/h')],['Rain',number(m?.rain,' mm')],['Snowmaking window',number(m?.making,' h')]]
-  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')+(q.reason?'<p>'+esc(q.reason)+'</p>':'')
+  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}

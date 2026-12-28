@@ -1,0 +1,81 @@
+from playwright.sync_api import sync_playwright
+import json,datetime
+ids=json.load(open('tests/identities.json'))
+assert len(ids)==10
+base='http://127.0.0.1:8134/'
+api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/'
+now=1798390800000
+errors=[]
+def route(r):
+ u=r.request.url
+ if u.startswith(base):return r.continue_()
+ if u.startswith(('https://ensemble-api.open-meteo.com/','https://api.open-meteo.com/')):
+  names=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m','visibility']
+  hourly={'time':[now//1000+i*3600 for i in range(-100,100)]}
+  for suffix in (['','_member01','_member02'] if 'ensemble-api' in u else ['']):
+   for key,value in zip(names,[-5,75,0.2,0,12,12000]): hourly[key+suffix]=[value]*200
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json={'hourly':hourly,'hourly_units':dict(zip(names,['°C','%','cm','mm','km/h','m']))})
+ k=u.removeprefix(api).split('?')[0]
+ if k not in ids:return r.abort()
+ if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
+ t=now-86400000 if state=='stale' else now
+ ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
+ r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
+with sync_playwright() as p:
+ b=p.chromium.launch()
+ print('Chromium',b.version)
+ assert b.version=='159.0.8154.6'
+ page=b.new_page(is_mobile=True,has_touch=True,color_scheme='dark',service_workers='block')
+ page.set_default_timeout(5000)
+ page.clock.set_fixed_time(datetime.datetime.fromtimestamp(now/1000,datetime.timezone.utc))
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ page.route('**/*',route)
+ state='fresh'
+ def layout():
+  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.body).backgroundColor==='rgb(16, 20, 25)'"),(k,page.evaluate("[innerWidth,document.documentElement.scrollWidth,getComputedStyle(document.body).backgroundColor]"))
+ for w in (320,360,412):
+  page.set_viewport_size(dict(width=w,height=780))
+  for k in ids:
+   page.goto(base+'preview/?resort='+k+'&tab=lifts',wait_until='networkidle')
+   s=page.locator('#list details summary').first
+   s.wait_for()
+   layout()
+   assert s.bounding_box()['height']>=48 and s.inner_text().strip()
+   s.tap()
+   assert page.locator('details[open]').count()
+   layout()
+   f=page.locator('#filters button').first
+   a=f.get_attribute('aria-pressed')
+   f.tap()
+   assert a!=f.get_attribute('aria-pressed')
+   assert page.locator('#pick').is_hidden()
+   layout()
+   page.screenshot(path='/tmp/view.png')
+   assert len(open('/tmp/view.png','rb').read())>5000
+  print('PASS dark lift details filters layout',w,len(ids))
+ page.locator('#resort').tap()
+ page.locator('[data-key=stowe]').tap()
+ page.wait_for_load_state('networkidle')
+ assert 'resort=stowe' in page.url
+ for state in ('stale','missing','fresh'):
+  page.goto(base+'preview/?resort=stowe&tab=lifts',wait_until='networkidle')
+  layout()
+  print(state,page.locator('#notice').inner_text(),page.locator('#list').inner_text()[:90])
+  if state!='fresh':assert page.locator('#pick').is_hidden()
+ for state in ('early','fresh'):
+  page.goto(base+'preview/?resort=stowe&levels=green&tab=lifts',wait_until='networkidle')
+  pick=page.locator('#pick')
+  print(state,pick.inner_text(),page.locator('#basis').inner_text())
+  assert pick.inner_text().startswith('Scheduled' if state=='early' else 'Open now')
+  assert 'Green' in page.locator('#basis').inner_text()
+  pick.tap()
+  assert page.locator('#list details[open]').count()==1
+  assert ('Scheduled out' if state=='early' else 'Out') in page.locator('#list details[open]').inner_text()
+  page.get_by_role('tab',name='Trails').tap()
+  if state=='early':assert 'Before opening' in page.locator('#list').inner_text()
+  layout()
+ page.goto(base+'preview/?resort=stowe&tab=weather&dates=2026-12-28',wait_until='networkidle')
+ assert 'No confirmed schedule' in page.locator('#basis').inner_text()
+ assert page.locator('#pick').is_hidden()
+ assert not errors,errors
+ b.close()
