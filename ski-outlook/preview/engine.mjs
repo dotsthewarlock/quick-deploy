@@ -16,7 +16,7 @@ const daynum=s=>Date.parse(s+'T00:00:00Z')/DAY,validDate=s=>typeof s==='string'&
  const id=tz+key;if(!dateFormatters.has(id))dateFormatters.set(id,new Intl.DateTimeFormat('en-GB',{timeZone:tz,...opts}));return dateFormatters.get(id)
 },localDay=(ms,tz)=>{const [d,m,y]=zoneFormatter(tz,'date',{year:'numeric',month:'2-digit',day:'2-digit'}).format(ms).split('/');return y+'-'+m+'-'+d},hours=(ms,tz)=>Number(zoneFormatter(tz,'hour',{hour:'2-digit',hourCycle:'h23'}).format(ms)),str=(x,n=300)=>typeof x==='string'&&x.length<=n;
 const vars=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m','visibility'],units=['°C','%','cm','mm','km/h','m'];
-function requestURL(id,ensemble){const r=RES[id],url=new URL(ensemble?'https://ensemble-api.open-meteo.com/v1/ensemble':'https://api.open-meteo.com/v1/forecast');url.search=new URLSearchParams({latitude:r.lat,longitude:r.lon,hourly:vars.join(','),timezone:'GMT',timeformat:'unixtime',past_days:'4',forecast_days:'16',...(ensemble?{models:'ncep_gefs_seamless',temporal_resolution:'hourly'}:{})});return url.href}
+function requestURL(id,ensemble,pastDays=4){const r=RES[id],url=new URL(ensemble?'https://ensemble-api.open-meteo.com/v1/ensemble':'https://api.open-meteo.com/v1/forecast');url.search=new URLSearchParams({latitude:r.lat,longitude:r.lon,hourly:vars.join(','),timezone:'GMT',timeformat:'unixtime',past_days:String(pastDays),forecast_days:'16',...(ensemble?{models:'ncep_gefs_seamless',temporal_resolution:'hourly'}:{})});return url.href}
 function parseWeather(x,ensemble){ok(x&&x.hourly&&x.hourly_units,'Missing weather data');let t=x.hourly.time;ok(Array.isArray(t)&&t.length<=840&&t.length>=24&&t.every((v,i)=>Number.isInteger(v)&&(!i||v===t[i-1]+3600)),'Invalid hourly time');let suffixes=ensemble?Object.keys(x.hourly).filter(k=>/^temperature_2m_member\d+$/.test(k)).map(k=>k.slice('temperature_2m'.length)):[''];if(ensemble&&Array.isArray(x.hourly.temperature_2m))suffixes.unshift('');ok(suffixes.length<=100&&suffixes.length>0,'No ensemble members');let members=[];for(const s of suffixes){let arrays=vars.map((k,i)=>{if(k==='visibility'&&(!Array.isArray(x.hourly[k+s])||x.hourly[k+s].length!==t.length||(x.hourly_units[k+s]??x.hourly_units[k])!=='m'))return Array(t.length).fill(null);ok((x.hourly_units[k+s]??x.hourly_units[k])===units[i],'Unexpected weather unit '+k);let a=x.hourly[k+s];ok(Array.isArray(a)&&a.length===t.length,'Missing member field '+k);return a});members.push(arrays)}return {t,members,received:Date.now(),ensemble}}
 function wet(t,h){return t*Math.atan(.151977*Math.sqrt(h+8.313659))+Math.atan(t+h)-Math.atan(h-1.676331)+.00391838*h**1.5*Math.atan(.023101*h)-4.686035}
 function clockMinutes(t){return Number(t.slice(0,2))*60+Number(t.slice(3))}
@@ -181,10 +181,10 @@ export function applyOperations(q,row,view,selection){
  return {...q,value,mode:fit.mode,reason:fit.note+' · Weather '+base+(delta?' − '+delta+' for limited terrain':' · No penalty'),adjusted:delta>0};
 }
 
-async function fetchWeather(id,ensemble){let response=await fetch(requestURL(id,ensemble),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});ok(response.ok,'HTTP '+response.status);let raw=await response.text();ok(raw.length<=8*1024*1024,'Weather response too large');return parseWeather(JSON.parse(raw),ensemble)}
+async function fetchWeather(id,ensemble,pastDays){let response=await fetch(requestURL(id,ensemble,pastDays),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});ok(response.ok,'HTTP '+response.status);let raw=await response.text();ok(raw.length<=8*1024*1024,'Weather response too large');return parseWeather(JSON.parse(raw),ensemble)}
 export {validDate,localDay,daynum}
 const pending=new Map(), attempts=new Map()
-export function update(id,dates,notify){
+export function update(id,dates,notify,historyDays=4){
  const today=localDay(Date.now(),RES[id].tz), days=dates.map(x=>daynum(x)-daynum(today))
  const tasks=new Set()
  for(const n of days){
@@ -196,7 +196,7 @@ export function update(id,dates,notify){
  }
  if(!weather.has(id))weather.set(id,{})
  async function run(kind){
-  weather.get(id)[kind]=['det','ens'].includes(kind)?await fetchWeather(id,kind==='ens'):await fetchExtra(id,kind)
+  weather.get(id)[kind]=['det','ens'].includes(kind)?await fetchWeather(id,kind==='ens',kind==='det'?historyDays:4):await fetchExtra(id,kind)
  }
  return Promise.all([...tasks].map(kind=>{
   const key=id+kind
@@ -218,4 +218,15 @@ export function outlook(id,date,selection,lesson,terrain){
  return {score:finite(q.value)?sciRound(q.value):null,kind:q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
  low:values.length?Math.min(...values):null,high:values.length?Math.max(...values):null,
  stamp:daily?w.received:m?saved.ens.received:null}
+}
+
+// Reuse validated model arrays; no second weather request or extra cache.
+export function sessionWeather(id,date,lesson,now){
+ const w=weather.get(id)?.det,tz=RES[id].tz
+ const h=lesson?Math.floor(clockMinutes(lesson.start)/60):9
+ const tick=w?.t.find(t=>localDay(t*1000,tz)===date&&hours(t*1000,tz)===h)
+ const anchor=tick==null?null:Math.max(now,tick*1000)
+ const endHour=lesson?Math.ceil(clockMinutes(lesson.end)/60):16
+ const stop=w?.t.find(t=>t>=tick&&localDay(t*1000,tz)===date&&hours(t*1000,tz)===endHour)
+ return {w,anchor,tz,wet,stop}
 }

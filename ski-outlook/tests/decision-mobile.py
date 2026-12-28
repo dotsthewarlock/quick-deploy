@@ -6,19 +6,30 @@ base='http://127.0.0.1:8134/'
 api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/'
 now=1798390800000
 errors=[]
+seen=[]
+snowURL='https://ski-outlook-reports.dotsthewarlock.workers.dev/brighton/snow'
 def route(r):
  u=r.request.url
  if u.startswith(base):return r.continue_()
+ seen.append(u)
+ if u==snowURL:
+  if state=='no-snow':return r.abort()
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(id='brighton',kind='snow',checked=now,time=now-3600000,values=dict(base=38,snow24=0,snow48=0,snow7=0),surface='Wet Snow'))
  if u.startswith(('https://ensemble-api.open-meteo.com/','https://api.open-meteo.com/')):
   names=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m','visibility']
-  hourly={'time':[now//1000+i*3600 for i in range(-100,100)]}
+  hourly={'time':[now//1000+i*3600 for i in range(-175,100)]}
   for suffix in (['']+['_member%02d'%i for i in range(1,12)] if 'ensemble-api' in u else ['']):
-   for key,value in zip(names,[-5,75,0.2,0,12,12000]): hourly[key+suffix]=[value]*200
+   for key,value in zip(names,[-5,75,0.2,0,12,12000]): hourly[key+suffix]=[value]*275
   return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json={'hourly':hourly,'hourly_units':dict(zip(names,['°C','%','cm','mm','km/h','m']))})
  k=u.removeprefix(api).split('?')[0]
  if k not in ids:return r.abort()
  if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
  t=now-86400000 if state=='stale' else now
+ if k=='brighton' and state.startswith('pilot'):
+  if state=='pilot-stale':t-=86400000
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,context=dict(groomed=4),
+   lifts=[dict(id=i,name=n,status='Open',start='09:00',end='21:00') for i,n in ids[k]['lifts']],
+   trails=[dict(id=i,name=n,status='Open',level='Blue' if i in [3293,3294] else 'TerrainPark') for i,n in ids[k]['trails']]))
  ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
  r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,context={'groomed':7,'snowmaking':2},schedules=[dict(resort=k,date='2026-12-28',checked=t,confirmed=True,operations=dict(status='Closed'))] if state=='closure' else [],lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
 with sync_playwright() as p:
@@ -36,7 +47,11 @@ with sync_playwright() as p:
  for w in (320,360,412):
   page.set_viewport_size(dict(width=w,height=780))
   for k in ids:
+   seen.clear()
    page.goto(base+'preview/?resort='+k+'&tab=lifts&levels=green,blue',wait_until='networkidle')
+   assert (snowURL in seen)==(k=='brighton')
+   assert any(('past_days=7' if k=='brighton' else 'past_days=4') in u for u in seen if u.startswith('https://api.open-meteo.com/'))
+   if k!='brighton':assert 'confidence' not in page.locator('#basis').inner_text()
    s=page.locator('#list details summary').first
    s.wait_for()
    layout()
@@ -88,5 +103,23 @@ with sync_playwright() as p:
     assert 'Groomed' in page.locator('#conditions').inner_text()
    if state=='stale':assert not page.locator('#conditions').inner_text()
    layout()
+ for w in (320,360,412):
+  page.set_viewport_size(dict(width=w,height=780))
+  for state in ('pilot','pilot-stale','no-snow'):
+   page.goto(base+'preview/?resort=brighton&levels=green,blue&tab=lifts',wait_until='networkidle')
+   basis=page.locator('#basis').inner_text()
+   layout()
+   if state=='pilot':
+    assert '0 green' in basis and '2 blue' in basis and 'Low confidence' in basis,basis
+    assert 'Chair 2' in page.locator('#pick').inner_text()
+    assert 'Skiability' in page.locator('#stats').inner_text()
+    page.get_by_role('tab',name='Weather').tap()
+    assert '38 cm' in page.locator('#list').inner_text()
+    assert '168 h' in page.locator('#list').inner_text()
+    layout()
+   elif state=='pilot-stale':
+    assert 'Limited evidence' in basis and page.locator('#pick').is_hidden(),basis
+   else:assert 'snow report unavailable' in basis,basis
+   print('Brighton',w,state,basis)
  assert not errors,errors
  b.close()

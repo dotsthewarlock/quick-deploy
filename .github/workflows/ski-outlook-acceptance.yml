@@ -1,7 +1,7 @@
-name: Ski Outlook v1.7.6 predictive terrain
+name: Ski Outlook v1.8.0 Brighton skiability
 on:
   push:
-    branches: ['ski-validate-predictive-176']
+    branches: ['ski-validate-brighton-180']
 permissions:
   contents: read
 jobs:
@@ -20,12 +20,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git diff --exit-code ad7aa55286384060f62c337cf4dedd16efe7a378 HEAD -- preview/{connections,validate,inventory,decision}.mjs data worker/reports.mjs tests/{connectivity.mjs,identities.json,decision.mjs}
+          git diff --exit-code a6a03ef23f5bfeeb5b7f595297e2c76f0069c43c HEAD -- preview/{connections,validate,inventory,decision,live,prediction}.mjs data worker tests/{connectivity.mjs,identities.json,decision.mjs,prediction.mjs}
           for f in preview/*.mjs worker/lifts.mjs tests/{decision,prediction}.mjs; do node --check "$f"; done
           node tests/connectivity.mjs
           node tests/decision.mjs
           node tests/live-lifts.mjs
           node tests/prediction.mjs
+          node tests/skiability.mjs
       - name: Mobile dark mode and decision flows
         run: |
           set -euo pipefail
