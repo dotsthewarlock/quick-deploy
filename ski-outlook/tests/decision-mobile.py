@@ -12,7 +12,7 @@ def route(r):
  if u.startswith(('https://ensemble-api.open-meteo.com/','https://api.open-meteo.com/')):
   names=['temperature_2m','relative_humidity_2m','snowfall','rain','wind_gusts_10m','visibility']
   hourly={'time':[now//1000+i*3600 for i in range(-100,100)]}
-  for suffix in (['','_member01','_member02'] if 'ensemble-api' in u else ['']):
+  for suffix in (['']+['_member%02d'%i for i in range(1,12)] if 'ensemble-api' in u else ['']):
    for key,value in zip(names,[-5,75,0.2,0,12,12000]): hourly[key+suffix]=[value]*200
   return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json={'hourly':hourly,'hourly_units':dict(zip(names,['°C','%','cm','mm','km/h','m']))})
  k=u.removeprefix(api).split('?')[0]
@@ -36,7 +36,7 @@ with sync_playwright() as p:
  for w in (320,360,412):
   page.set_viewport_size(dict(width=w,height=780))
   for k in ids:
-   page.goto(base+'preview/?resort='+k+'&tab=lifts',wait_until='networkidle')
+   page.goto(base+'preview/?resort='+k+'&tab=lifts&levels=green,blue',wait_until='networkidle')
    s=page.locator('#list details summary').first
    s.wait_for()
    layout()
@@ -46,9 +46,10 @@ with sync_playwright() as p:
    layout()
    f=page.locator('#filters button').first
    a=f.get_attribute('aria-pressed')
+   assert a=='true',(w,k,a)
    f.tap()
    assert a!=f.get_attribute('aria-pressed')
-   assert page.locator('#pick').is_hidden()
+   assert page.locator('#pick').is_hidden(),(w,k,page.locator('#pick').text_content())
    layout()
    page.screenshot(path='/tmp/view.png')
    assert len(open('/tmp/view.png','rb').read())>5000

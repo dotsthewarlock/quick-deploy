@@ -202,7 +202,7 @@ function liftList(state,feed){
   const {l,n,status,hours}=best
   const pick=$('pick')
   const label=status==='Open'?'Open now':'Scheduled '+hours[0]
-  pick.textContent=label+' · '+l.shortName+' · '+n+' selected '+(n===1?'run':'runs')+' out'
+  pick.textContent=(day===today()?'':'Today · ')+label+' · '+l.shortName+' · '+n+(n===1?' matching run':' matching runs')+' from top'
   pick.hidden=false
   pick.onclick=()=>{
    const detail=$('row-'+l.id)
@@ -240,8 +240,9 @@ function paint(){
  $('pick').hidden=true
  $('pick').onclick=null
  const evidence=future?'':state?.pre?'Before opening · ':state?.valid?'Today · ':''
- const checked=Number.isFinite(feed?.checked)?local(feed.checked):''
- const stampNote=!future&&tab==='weather'&&q.mode&&q.mode!=='Weather only'&&checked?' · Checked '+checked+' local':''
+ const checked=state?.liftFresh&&state.trailFresh?local(feed.checked):''
+ const stampNote=!future&&tab==='weather'&&q.mode&&q.mode!=='Weather only'&&checked?
+  ' · Lift report '+local(feed.liftTime)+' · Trail report '+local(feed.trailTime)+' · Checked '+checked+' local':''
  $('basis').textContent=q.reason?evidence+q.reason+stampNote:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
  $('head').innerHTML='';$('notice').innerHTML=''
  if(tab==='weather'){
