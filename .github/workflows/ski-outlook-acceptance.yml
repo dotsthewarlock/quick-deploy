@@ -1,26 +1,54 @@
-name: Ski Outlook connectivity acceptance
+name: Ski Outlook 174 live
 on:
   push:
-    branches: ['ski-validate-connectivity-174']
-    paths: ['ski-outlook/preview/**','ski-outlook/tests/**','.github/workflows/ski-outlook-acceptance.yml']
+    branches: ['ski-validate-174-live']
 permissions:
   contents: read
 jobs:
-  synthetic:
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: ski-outlook
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check identity and unchanged scoring
+          fetch-depth: 2
+      - name: Check live
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object preview/engine.mjs)" = "7e3732928f85a4f8d587bef7d2881f0c364e9cf0"
-          for f in preview/*.mjs tests/connectivity.mjs; do node --check "$f"; done
-      - name: Synthetic ten-resort acceptance
-        run: node tests/connectivity.mjs
+          test "$(git rev-parse HEAD^)" = "38f64d0526c560e7a8fb0877a4f37a0542c7bd55"
+          git diff --exit-code HEAD^ HEAD -- ski-outlook
+          cd ski-outlook
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          import {RES} from './preview/engine.mjs?v=171'
+          import {inventory} from './preview/inventory.mjs?v=174'
+          import {validate} from './preview/validate.mjs?v=174'
+          import {model} from './preview/live.mjs?v=174'
+          const origin='https://dotsthewarlock.github.io',prefix=origin+'/quick-deploy/ski-outlook/',api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/'
+          const files=['preview/',...['app','connections','live','inventory','validate'].map(s=>'preview/'+s+'.mjs?v=174'),'preview/engine.mjs?v=171',...['stowe','brighton','boyne','tremblant'].map(s=>'data/lifts/'+s+'.json')]
+          let errors=0
+          for(const path of files){
+           const r=await fetch(prefix+path,{redirect:'error',signal:AbortSignal.timeout(15000)})
+           const file=path==='preview/'?'preview/index.html':path.split('?')[0]
+           const good=r.ok&&fs.readFileSync(file).equals(Buffer.from(await r.arrayBuffer()))
+           console.log('ASSET',path,r.status,good)
+           if(!good)errors++
+          }
+          for(const k of 'stowe tremblant brighton boyne highlands okemo vail breckenridge deervalley whistler'.split(' ')){
+           try{
+           const r=await fetch(api+k,{headers:{Origin:origin},redirect:'error',signal:AbortSignal.timeout(17000)})
+           assert(r.ok&&['*',origin].includes(r.headers.get('access-control-allow-origin')))
+           const f=await r.json()
+           assert(f.resort===k&&Array.isArray(f.lifts)&&Array.isArray(f.trails))
+           const d=inventory(k,RES)||JSON.parse(fs.readFileSync('data/lifts/'+k+'.json'))
+           const v=validate(d,f),m=model(d,f),matched=[...v.links.values()].filter(e=>e.lift).length
+           const counts=m.rows.reduce((n,row)=>n+row.incoming.open.length+row.outgoing.open.length,0)
+           console.log('FEED',k,r.status,f.lifts.length,f.trails.length,matched+'/'+d.lifts.length,v.issues.length,m.valid,m.liftFresh,m.trailFresh,counts)
+           assert(m.rows.length===d.lifts.length)
+           if(!m.trailFresh||!m.liftFresh||f.retrievedOnly)assert.equal(counts,0)
+           }catch(e){console.log('FAIL',k,e.name);errors++}
+          }
+          assert.equal(errors,0)
+          JS
