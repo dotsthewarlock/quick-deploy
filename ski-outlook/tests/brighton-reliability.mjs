@@ -91,7 +91,7 @@ assert.equal(early.rows.filter(r=>r.status==='Scheduled').length,3)
 assert.equal(early.rows.filter(r=>r.status==='Closed').length,9)
 const dawn={...input,days:0,chosen:['Green','Blue'],ops:operations(overnight,early,at),snow:{base:38,totals:[0,0,0]}}
 const cold=assess(dawn)
-assert(cold.score&&cold.mode==='Estimate'&&cold.low===0&&cold.high>0&&cold.confidence==='Low')
+assert(cold.score&&cold.mode==='Estimate'&&cold.low>0&&cold.signals.lifts==='High'&&cold.signals.terrain==='Low')
 const recent=remember(ops,null,now)
 assert(recent&&remember(dawn.ops,recent,at)===recent)
 assert.equal(remember(null,recent,now+37*3600000),null)
@@ -110,3 +110,29 @@ const pair={counts:[{k:'Blue',n:2,lifts:new Map([['a','Open'],['b','Open']])}]}
 const fit=suitability(ops,['Blue'],pair).liftFit
 assert(fit>.55&&fit<1)
 console.log('PASS 01:44 ET synthetic replay, cold',cold.score,'recent',warm.score,'live, closed, rollover, conflicts and diminishing returns')
+
+// 02:04 ET recorded operating state. Approximate weather inputs: constant
+// peak gust, no recent replenishment and refreeze. No raw hourly archive.
+const stamp=Date.parse('2026-12-29T07:04Z')
+const replay={...overnight,checked:stamp,liftTime:stamp,trailTime:stamp}
+const report=model(d,replay,stamp)
+const scenario={...dawn,ops:operations(replay,report,stamp),snow:{...dawn.snow,surface:'wet snow'},
+ hist:{...dawn.hist,refreeze:true,hours:150},metrics:{visibilityCount:1,points:{wind:-6.25,cold:0,fog:0}}}
+for(const snapshot of [null,recent]){
+ const result=assess({...scenario,recent:snapshot})
+ const {score,terrain,quality,signals}=result
+ assert.equal(signals.lifts,'High')
+ assert.equal(signals.terrain,snapshot?'Medium':'Low')
+ assert.deepEqual(terrain.names,['Chair 2'])
+ assert.equal(report.openRuns.length,0)
+ assert.equal(terrain.low,.75*terrain.runFit+.25*terrain.liftFit)
+ assert.equal(Number(score),Math.round(quality.low*terrain.low*20)*5)
+ assert(Number(score)>0)
+ assert(assess({...scenario,recent:snapshot,hist:{...scenario.hist,rain:20}}).quality.low<=quality.low)
+ console.log('TRACE 02:04',JSON.stringify({prior:!!snapshot,score,signals,quality:quality.low,runs:terrain.n,trailFit:terrain.runFit,liftFit:terrain.liftFit,terrain:terrain.low}))
+}
+const chair=scenario.ops.nextLifts.find(r=>r.l.shortName==='Chair 2')
+const shared=assess({...scenario,ops:{...scenario.ops,nextLifts:[chair,{...chair,l:{...chair.l,id:'other'}}]}})
+assert.equal(shared.terrain.n,new Set(chair.possible.map(t=>t.name)).size>1?2:1)
+assert(assess({...scenario,view}).blocked)
+assert.equal(assess({...scenario,ops:endOps,days:1}).terrain.low,assess(scenario).terrain.low)

@@ -1,6 +1,6 @@
 import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=181'
-import {assess,present} from './skiability.mjs?v=181'
-import {remember} from './session.mjs?v=181'
+import {assess,present} from './skiability.mjs?v=182'
+import {remember} from './session.mjs?v=182'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
@@ -275,7 +275,8 @@ function paint(){
  $('basis').textContent=q.reason?evidence+q.reason+stampNote+source:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
  if(enabled){
   const flag=q.confidence==='Insufficient'?'Limited evidence':q.confidence+' confidence'
-  $('basis').textContent=flag+' · '+q.reason
+  const signals=q.signals
+  $('basis').textContent=(signals?'Confidence · Lifts '+signals.lifts.toLowerCase()+' · Terrain '+signals.terrain.toLowerCase()+' · Weather '+signals.weather.toLowerCase():flag)+' · '+q.reason
   if(nextSession)$('overview').textContent='Today ended · Tomorrow’s outlook'+(operating?' · Today’s report below':'')
   if(future){
    let headline=fmt(day)
@@ -299,6 +300,7 @@ function paint(){
     rows.push(['Reported base',cm(snow.base)],['Snow · 24h / 48h / 7d',snow.totals.map(x=>x??'—').join(' / ')+' cm'],['Snow report · local',fmt(localDay(snow.observedAt,RES[id].tz))+' '+local(snow.observedAt)])
    }
    if(h)rows.push(['Model history',h.hours+' h past · '+h.forecastHours+' h forecast'],['Modeled thaw · '+Math.min(h.hours+h.forecastHours,72)+'h',number(h.thaw+h.projectedThaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
+   if(q.signals)rows.push(['Trail fit · 75%',Math.round(q.terrain.runFit*100)+'%'],['Lift fit · 25%',q.terrain.liftFit==null?'—':Math.round(q.terrain.liftFit*100)+'%'])
    if(q.quality)rows.push(['Conditions · terrain',Math.round(q.quality.low*100)+(q.quality.used<.999?'–'+Math.round(q.quality.high*100):'')+' · '+Math.round(100*q.terrain.low)+(q.terrain.liftFit==null?'–'+Math.round(100*q.terrain.high):'')])
   }
   $('list').innerHTML='<h2>'+fmt(target)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')

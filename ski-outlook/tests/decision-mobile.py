@@ -62,7 +62,10 @@ with sync_playwright() as p:
    else:
     overview=page.locator('#overview').inner_text()
     assert '3 scheduled' in overview and '9 closed' in overview and 'presumed' not in overview,overview
-    assert 'Estimate' in stats and '–' in stats and page.locator('#pick').is_hidden(),stats
+    basis=page.locator('#basis').inner_text()
+    print('Schedule-first',basis)
+    assert 'Estimate' in stats and '–' not in stats and page.locator('#pick').is_hidden(),stats
+    assert 'Lifts high' in basis and 'Terrain low' in basis and 'Chair 2' in basis,basis
   b.close()
   sys.exit(0)
  state='fresh'
