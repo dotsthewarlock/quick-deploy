@@ -5,6 +5,27 @@ export const levels=['Green','Blue','Black','DoubleBlack'];
 export const summaryLevels=selected=>levels.filter(k=>selected.has(k)).slice(-2);
 const fresh=(time,now,minutes)=>Number.isFinite(time)&&time<=now+60000&&time>=now-minutes*60000;
 
+// Match the published counters against explicit records before using absence.
+// The original lift status remains untouched. No inferred trail or connectivity.
+function reconcile(feed,validation,rows,freshReports){
+ if(!freshReports||feed?.retrievedOnly)return 'Report stale or unavailable'
+ const totals=feed.totals
+ if(!totals?.lifts||!totals.trails)return 'Totals unavailable'
+ const {links,trails,lifts}=validation
+ const matched=new Set([...links.values()].map(x=>x.lift).filter(Boolean))
+ if(!lifts.length||!feed.trails.length||matched.size!==lifts.length||
+    trails.size!==feed.trails.length||[...trails.values()].some(t=>!t)||
+    lifts.some(l=>!Number.isSafeInteger(l.id)||!['Open','Closed','Scheduled','Delayed','On hold','Scenic Only'].includes(l.status))||
+    feed.trails.some(t=>!Number.isSafeInteger(t.id)||!['Open','Closed'].includes(t.status)))return 'Partial records'
+ for(const key of ['lifts','trails']){
+  const {open,total}=totals[key],items=feed[key]
+  if(!Number.isInteger(total)||total<items.length||open!==items.filter(x=>x.status==='Open').length)return 'Totals disagree'
+ }
+ if(totals.lifts.total!==rows.length||rows.filter(r=>r.status==='Open').length!==totals.lifts.open)return 'Inventory or hours differ'
+ for(const r of rows)if(!links.get(r.l.id).lift)r.presumedOff=true
+ return 'Reconciled'
+}
+
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
 export function model(data,feed,now=Date.now()){
  const validation=validate(data,feed);
@@ -83,6 +104,9 @@ export function model(data,feed,now=Date.now()){
   const planned=status==='Scheduled'&&hours&&clock<live.start&&trailFresh&&!feed.retrievedOnly?plannedOut(link):[];
   return {l,status,wait,hours,planned,incoming:direction(link.in),outgoing:direction(link.out)};
  });
+ const brighton=data.resort==='brighton'
+ const health=brighton?reconcile(feed,validation,rows,liftFresh&&trailFresh&&fresh(feed.checked,now,10)&&fresh(feed.liftTime,now,120)&&fresh(feed.trailTime,now,120)):null
+ const presumed=rows.filter(r=>r.presumedOff).length
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
  if(pre)parts.push(n('Scheduled')+' scheduled · Before opening');
@@ -93,8 +117,10 @@ export function model(data,feed,now=Date.now()){
   parts.push(n('Open')+' open');
   if(n('Scheduled'))parts.push(n('Scheduled')+' scheduled');
   if(n('Scenic Only'))parts.push(n('Scenic Only')+' scenic');
-  if(n('Unknown'))parts.push(n('Unknown')+' unconfirmed');
+  if(n('Unknown')>presumed)parts.push((n('Unknown')-presumed)+' unconfirmed');
  }
+ if(presumed)parts.push(presumed+' presumed off')
+ if(brighton&&health!=='Reconciled'&&valid)parts.push(health)
  if(trailFresh&&!pre&&!ended&&(!evening||night)){
   const records=[...trails.values()].filter(Boolean);
   const publicRuns=records.filter(openTrail);
@@ -109,9 +135,10 @@ export function model(data,feed,now=Date.now()){
  const ski=rows.filter(r=>r.l.role!=='transport');
  const inHours=ski.some(r=>r.hours&&r.hours[0]<=clock&&clock<r.hours[1]);
  const active=boyne?schedule&&!before&&!gap&&clock<close:inHours;
+ const minimum=brighton?(health==='Reconciled'?feed.totals.trails.total:Infinity):trailMinimum[data.resort]
  const complete=liftFresh&&trailFresh&&!feed.retrievedOnly&&publicLifts.length===rows.length&&
-  !n('Unknown')&&trails.size>=trailMinimum[data.resort]&&records.every(Boolean);
- let terrain=pre&&trailFresh?scheduleFit(data,validation,levels,trailMinimum[data.resort],day):null;
+  !n('Unknown')&&trails.size>=minimum&&records.every(Boolean);
+ let terrain=pre&&trailFresh?scheduleFit(data,validation,levels,minimum,day):null;
  if(active&&liftFresh&&boyne&&ops.status==='Closed')terrain={closed:true};
  else if(!pre&&active&&complete&&(!evening||night||ski.every(r=>r.status==='Closed')&&publicLifts.every(l=>l.status==='Closed'))){
   if(ski.every(r=>r.status==='Closed'))terrain={closed:true};
@@ -128,7 +155,7 @@ export function model(data,feed,now=Date.now()){
    })};
   }
  }
- return {terrain,pre,openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ return {terrain,pre,...(brighton?{health,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
@@ -141,5 +168,7 @@ export function tripTerrain(data,feed,state,date,today,now=Date.now()){
  if(!p||!Array.isArray(p.lifts)||!Array.isArray(p.trails))return null
  if(!p.lifts.every(l=>l&&typeof l.name==='string'&&['Scheduled','Closed','Scenic Only'].includes(l.status))||
     !p.trails.every(t=>t&&typeof t.name==='string'&&['Scheduled','Closed'].includes(t.status)))return null
- return scheduleFit(data,validate(data,p),levels,trailMinimum[data.resort],date)
+ const total=p.totals?.trails?.total
+ const minimum=data.resort==='brighton'&&Number.isInteger(total)&&total>0?total:trailMinimum[data.resort]
+ return scheduleFit(data,validate(data,p),levels,minimum,date)
 }

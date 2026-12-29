@@ -1,28 +1,37 @@
-name: Brighton aggregate metadata
+name: Ski Outlook v1.8.0 Brighton reliability
 on:
   push:
     branches: ['ski-validate-brighton-180']
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  metadata:
+  synthetic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ski-outlook
     steps:
-      - name: Read fixed public report field names and aggregate counts only
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Candidate and unchanged mapping contracts
         run: |
-          node --input-type=module <<'JS'
-          const r=await fetch('https://www.mtbrighton.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx',{redirect:'error',headers:{Accept:'text/html','User-Agent':'SkiOutlook/1.0 (+https://dotsthewarlock.github.io/quick-deploy/)'},signal:AbortSignal.timeout(14000)})
-          if(!r.ok||Number(r.headers.get('content-length'))>3000000)throw Error(String(r.status))
-          const raw=await r.text()
-          if(raw.length>3000000)throw Error('size')
-          const matches=[...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[\s\S]*?\})\s*;/g)]
-          const pairs=[...raw.replace(/<[^>]+>/g,' ').matchAll(/(\d{1,3})\s*\/\s*(\d{1,3})\s*(Lifts|Trails)\s+Open/gi)]
-          console.log('META',raw.length,matches.length,pairs.map(m=>m[0].trim().replace(/\s+/g,' ')))
-          if(!matches.length)process.exit(0)
-          const d=JSON.parse(matches.at(-1)[1])
-          if(d.ResortId!==36||d.IsSuccessful!==true)throw Error('identity')
-          function keys(o){return Object.entries(o).filter(([k])=>/^[A-Za-z0-9_]{1,48}$/.test(k)).slice(0,55).map(([k,v])=>[k,Number.isInteger(v)&&v>=0&&v<200?v:Array.isArray(v)?'array':typeof v])}
-          console.log('ROOT',JSON.stringify(keys(d)))
-          for(const [k,v] of Object.entries(d))if(/^[A-Za-z]{1,35}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v))console.log('GROUP',k,JSON.stringify(keys(v)))
-          console.log('ROWS',d.Lifts.length,d.Lifts.filter(l=>l.Status==='Open').length,d.GroomingAreas.flatMap(a=>a.Trails).length,d.GroomingAreas.flatMap(a=>a.Trails).filter(t=>t.IsOpen===true).length)
-          JS
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor c04d3731e38b8b0a7f028b9d9a604c9023c88b8c HEAD
+          git diff --exit-code c04d3731e38b8b0a7f028b9d9a604c9023c88b8c HEAD -- preview/{connections,validate,inventory,decision,prediction,engine}.mjs data worker/reports.mjs
+          for f in preview/{app,live,evidence,skiability}.mjs worker/lifts.mjs tests/brighton-reliability.mjs; do node --check "$f"; done
+          node tests/brighton-reliability.mjs
+      - name: Brighton mobile smoke
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/qa
+          source /tmp/qa/bin/activate
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          python -m pip check
+          timeout 120 python -m playwright install --only-shell chromium
+          python -m http.server 8134 --bind 127.0.0.1 >/dev/null 2>&1 &
+          trap 'kill $!' EXIT
+          python tests/decision-mobile.py --brighton-only

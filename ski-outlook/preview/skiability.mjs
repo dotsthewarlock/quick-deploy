@@ -44,7 +44,7 @@ const distinct=xs=>new Set(xs.map(t=>t.name.trim().toLowerCase())).size
 export function suitability(ops,chosen,plan){
  const grouped=plan?.counts
  if(!grouped&&!ops)return null
- const scheduled=!!grouped||ops?.pre
+ const scheduled=grouped?plan.scheduled===true:ops?.pre===true
  const runs=ops?.runs||[]
  const groups=chosen.map(k=>grouped?.find(c=>c.k===k)||
   {k,n:distinct(runs.filter(t=>t.level===k))})
@@ -60,7 +60,7 @@ export function suitability(ops,chosen,plan){
  const runFit=total?trails+.2*(1-trails)*fraction:trails
  const relevant=new Map()
  if(grouped){
-  for(const c of groups)for(const [id,status] of c.lifts||[])relevant.set(id,{status})
+  for(const c of groups)for(const [id,status] of c.lifts||[])relevant.set(id,{status,type:ops?.rows?.find(r=>r.l.id===id)?.l.type})
  }else{
   for(const r of ops.rows){
    if(r.l.role==='transport')continue
@@ -79,14 +79,14 @@ const metricsAvailable=m=>m?.points&&m.visibilityCount>0
 const round=x=>Math.round(20*x)*5
 export function assess(input,config=weights){
  const {snow,hist,ops,days,view,chosen}=input
- const scheduled=view?.scheduled===true
+ const scheduled=view?.scheduled===true||(!days&&ops?.pre===true)
  const blocked=reason=>({score:null,blocked:true,mode:'Closed',confidence:'High',reason})
  const missing=reason=>({score:null,blocked:false,mode:'Insufficient',confidence:'Insufficient',reason})
  if(view?.closed&&(days===0||scheduled))return blocked(view.notice||'Confirmed closure')
  if(!days&&ops?.ended)return missing('Reported lift hours ended')
  if(days<0||days>14)return missing('Outside skiability window')
- if(scheduled&&!view.counts)return missing(view.notice||'Incomplete schedule')
- const exact=scheduled||!days&&view?.counts
+ if(view?.scheduled&&!view.counts)return missing(view.notice||'Incomplete schedule')
+ const exact=(scheduled||!days)&&!!view?.counts
  const terrain=suitability(ops,chosen,exact?view:null)
  if(!terrain||terrain.empty){
   if(terrain?.empty&&exact)return blocked('No selected runs '+(scheduled?'scheduled':'open'))
@@ -113,4 +113,16 @@ export function assess(input,config=weights){
   !metricsAvailable(input.metrics)?'weather incomplete':null]
  return {score:lo===hi?String(lo):lo+'–'+hi,low:lo,high:hi,blocked:false,mode:scheduled?'Scheduled':days?'Estimate':'Skiability',
   confidence,reason:reasons.filter(Boolean).join(' · '),quality:q,terrain}
+}
+
+// Keep °C extrema independent of the skiability interval. The base here is
+// calculated without terrain so a fallback can never include a terrain penalty.
+export function present(base,result,days){
+ const {low,high,...summary}=result
+ if(days>0&&!result.blocked&&result.score==null&&base.score!=null){
+  const weather=base.kind==='forecast'
+  return {...base,mode:weather?'Weather only':base.kind==='history'?'Historical':'Weather trend',
+   confidence:'Insufficient',reason:result.reason+' · Skiability unavailable'}
+ }
+ return {...base,...summary}
 }

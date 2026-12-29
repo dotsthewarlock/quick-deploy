@@ -1,10 +1,10 @@
-import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180'
-import {assess} from './skiability.mjs?v=180'
+import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180r1'
+import {assess,present} from './skiability.mjs?v=180r1'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=176';
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=180r1';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -180,8 +180,8 @@ function liftList(state,feed){
  let best=null;
  for(const row of state.rows){
   const {l,status,hours,wait,incoming,outgoing}=row;
-  const hoursText=({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
-  const title=status==='Unknown'?'Unconfirmed':status;
+  const hoursText=row.presumedOff?'Off*':({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
+  const title=row.presumedOff?'Presumed off · omitted from reconciled report':status==='Unknown'?'Unconfirmed':status;
   const duration=published(id,l)
   const qualifier=duration?.[2]==='<'?'&lt;':''
   const spec=[types[l.type],l.type==='carpet'?'1 rider':l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
@@ -193,13 +193,14 @@ function liftList(state,feed){
   if(!areas.has(l.area))areas.set(l.area,[]);
   const {rank,n,recommended}=priority(row,chosen);
   if(recommended&&(!best||rank<best.rank))best={rank,n,l,status,hours};
-  areas.get(l.area).push({status,rank,html});
+  areas.get(l.area).push({status:row.presumedOff?'Presumed':status,rank,html});
  }
  $('list').innerHTML=[...areas].sort((a,b)=>Math.min(...a[1].map(x=>x.rank))-Math.min(...b[1].map(x=>x.rank))).map(([area,rows])=>{
   const known=rows.filter(r=>r.status!=='Unknown'),open=known.filter(r=>r.status==='Open').length;
   const scheduled=known.filter(r=>r.status==='Scheduled').length;
   const scenic=known.filter(r=>r.status==='Scenic Only').length;
-  const note=known.length?open+'/'+rows.length+' open'+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+' unknown':''):'No status';
+  const presumed=rows.filter(r=>r.status==='Presumed').length;
+  const note=known.length?open+'/'+rows.length+' open'+(presumed?' · '+presumed+' presumed off':'')+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+' unknown':''):'No status';
   return '<h2>'+esc(area)+'<span>'+note+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(x=>x.html).join('');
  }).join('');
  if(best){
@@ -237,13 +238,13 @@ function paint(){
  const snow=enabled?snowReport(entry?.report,id,at):null
  const ops=enabled?operations(feed,state,at):null
  function scoreFor(d,v=terrainFor(d)){
-  const base=outlook(id,d,[...chosen],lesson,v)
+  const base=outlook(id,d,[...chosen],lesson,enabled?null:v)
   if(!enabled)return base
   const days=daynum(d)-daynum(current)
   const {w,anchor,tz,wet,stop}=sessionWeather(id,d,lesson,at)
   const hist=days>=0&&days<=14?weatherHistory(w,anchor,at,tz,wet,stop):null
   const result=assess({snow,hist,ops,metrics:base.metrics,view:v,days,chosen:[...chosen]})
-  return {...base,...result,hist}
+  return {...present(base,result,days),hist}
  }
  const view=terrainFor(day),q=scoreFor(day,view),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{

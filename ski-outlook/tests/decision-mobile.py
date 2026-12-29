@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-import json,datetime
+import json,datetime,sys
 ids=json.load(open('tests/identities.json'))
 assert len(ids)==10
 base='http://127.0.0.1:8134/'
@@ -27,7 +27,7 @@ def route(r):
  t=now-86400000 if state=='stale' else now
  if k=='brighton' and state.startswith('pilot'):
   if state=='pilot-stale':t-=3*3600000
-  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=now,liftTime=t,trailTime=t,context=dict(groomed=4),
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=now,liftTime=t,trailTime=t,context=dict(groomed=4),totals=dict(lifts=dict(open=3,total=12),trails=dict(open=4,total=25)),
    lifts=[dict(id=i,name=n,status='Open',start='09:00',end='21:00') for i,n in ids[k]['lifts']],
    trails=[dict(id=i,name=n,status='Open',level='Blue' if i in [3293,3294] else 'TerrainPark') for i,n in ids[k]['trails']]))
  ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
@@ -41,6 +41,23 @@ with sync_playwright() as p:
  page.clock.set_fixed_time(datetime.datetime.fromtimestamp(now/1000,datetime.timezone.utc))
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/*',route)
+ if sys.argv[1:]==['brighton-only']:
+  page.set_viewport_size(dict(width=360,height=780))
+  for state,query in [('pilot','tab=lifts'),('stale','tab=weather&dates=2026-12-28')]:
+   page.goto(base+'preview/?resort=brighton&levels=green,blue&'+query,wait_until='networkidle')
+   stats=page.locator('#stats').inner_text()
+   print('Brighton',state,stats.replace('\\n',' '),page.locator('#overview').inner_text())
+   assert not errors,errors
+   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.body).backgroundColor==='rgb(16, 20, 25)'")
+   assert '-5°C' in stats,stats
+   if state=='pilot':
+    assert '9 presumed off' in page.locator('#overview').inner_text()
+    assert 'Chair 2' in page.locator('#pick').inner_text()
+    assert 'Skiability' in stats
+   else:
+    assert 'Weather only' in stats and 'Skiability unavailable' in page.locator('#basis').inner_text()
+  b.close()
+  sys.exit(0)
  state='fresh'
  def layout():
   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.body).backgroundColor==='rgb(16, 20, 25)'"),(k,page.evaluate("[innerWidth,document.documentElement.scrollWidth,getComputedStyle(document.body).backgroundColor]"))

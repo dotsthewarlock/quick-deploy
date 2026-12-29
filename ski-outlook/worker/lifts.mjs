@@ -25,6 +25,19 @@ function lift(label,state,start,end,wait,id){
 const stamp=x=>typeof x==='number'?x:typeof x==='string'&&/(Z|[+-]\d\d:?\d\d)$/.test(x)?Date.parse(x.replace(/([+-]\d\d)(\d\d)$/,'$1:$2')):null;
 const trail=(label,state,level)=>({name:name(label),status:status(state),level:typeof level==='string'?level:null});
 function check(ok){if(!ok)throw Error('invalid report')}
+// Brighton publishes open/total pairs in the operational page, outside FR.
+// Ignore script text, marketing inventory and ambiguous copies of the counters.
+function operationalTotals(raw){
+ const visible=raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
+  .replace(/<!--[\s\S]*?-->|<[^>]*>|&nbsp;|&#160;/gi,' ')
+ const pairs={}
+ for(const [,a,b,k] of visible.matchAll(/\b(\d{1,3})\s*\/\s*(\d{1,3})\s*(Lifts|Trails)\s+Open\b/gi)){
+  const key=k.toLowerCase(),old=pairs[key]
+  if(+b<1||+a>+b||old&&(old.open!==+a||old.total!==+b))return null
+  pairs[key]={open:+a,total:+b}
+ }
+ return pairs.lifts&&pairs.trails?pairs:null
+}
 export function parse(resort,raw,checked){
  let lifts,trails,liftTime,trailTime,operations;
  const context={};
@@ -32,7 +45,7 @@ export function parse(resort,raw,checked){
   if(rows.length&&rows.every(t=>typeof t?.[field]==='boolean'))context[key]=rows.filter(t=>t[field]).length;
  }
  if(Object.hasOwn(vail,resort)){
-  const match=[...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[^\r\n]+?\});/g)].at(-1);
+  const match=resort==='brighton'?[...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[\s\S]*?\})\s*;/g)].at(-1):[...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[^\r\n]+?\});/g)].at(-1);
   const d=JSON.parse(match[1]);
   check(d.ResortId===vail[resort] && d.IsSuccessful===true);
   liftTime=trailTime=stamp(d.Date);
@@ -71,7 +84,8 @@ export function parse(resort,raw,checked){
   }
  }
  check(lifts.length>0&&lifts.length<=100&&trails.length<=1000);
- return {resort,checked,operations,...(Object.keys(context).length?{context}:{}),liftTime,trailTime:resort==='tremblant'?null:trailTime,retrievedOnly:resort==='tremblant',lifts:lifts.filter(l=>l.name),trails:trails.filter(t=>t.name)};
+ const totals=resort==='brighton'&&lifts.every(l=>l.name)&&trails.every(t=>t.name)?operationalTotals(raw):null;
+ return {resort,checked,operations,...(totals?{totals}:{}),...(Object.keys(context).length?{context}:{}),liftTime,trailTime:resort==='tremblant'?null:trailTime,retrievedOnly:resort==='tremblant',lifts:lifts.filter(l=>l.name),trails:trails.filter(t=>t.name)};
 }
 // Same public report, resort and language as the TELUS English widget.
 // Keep widget configuration server-side. Never return upstream URLs or errors.
