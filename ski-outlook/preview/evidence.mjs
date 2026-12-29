@@ -51,9 +51,11 @@ export function history(w,anchor,now,zone,wetBulb,stop){
   const projected=at+H>now
   if(projected)forecast++
   for(const [j,limit] of [24,48,168].entries())if(age<=limit)(projected?projectedSnow:totals)[j]+=cm
+  // Earlier days retain a declining share of cumulative exposure.
+  const weight=age<=72?1:(169-age)/96
+  if(projected){projectedThaw+=weight*Math.max(0,t);projectedRain+=weight*mm}
+  else{thaw+=weight*Math.max(0,t);water+=weight*mm}
   if(age>72)continue
-  if(projected){projectedThaw+=Math.max(0,t);projectedRain+=mm}
-  else{thaw+=Math.max(0,t);water+=mm}
   if(mm>0||t>0)wet=true
   else if(wet&&t<0){ice=true}
   // Only subsequent cover clears the modeled refreeze flag.
@@ -81,7 +83,7 @@ export function operations(feed,state,now){
  const lifts=state.liftFresh&&current(feed.liftTime,now,2)
  const ctx=feed.context||{}
  const n=key=>Number.isInteger(ctx[key])?num(ctx[key],1000):null
- return {source:'resort',version:1,observedAt:feed.trailTime,lifts,nextLifts:state.nextLifts,
+ return {source:'resort',version:1,observedAt:feed.trailTime,lifts,nextLifts:state.nextLifts,clock:state.clock,
   groomed:n('groomed'),making:n('snowmaking'),pre:state.pre,night:state.night,
   beforeHours:state.beforeHours,ended:state.afterHours||lifts&&feed.lifts.length>0&&feed.lifts.every(l=>l.status==='Open'&&l.end&&state.rows.some(r=>r.status==='Closed'&&r.l.name===l.name)),
   runs:state.pre&&state.plannedRuns?state.plannedRuns:state.openRuns,rows:lifts?state.rows:[],complete:!!state.terrain?.counts}

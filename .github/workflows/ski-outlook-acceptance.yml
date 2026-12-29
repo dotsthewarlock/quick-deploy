@@ -1,4 +1,4 @@
-name: Ski Outlook v1.8.2 Brighton reliability
+name: Ski Outlook v1.9.0 Brighton reliability
 on:
   push:
     branches: ['ski-validate-brighton-180']
@@ -20,9 +20,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor f209ce49de6995791cdebcd591157a3f3c71d9ec HEAD
-          git diff --exit-code f209ce49de6995791cdebcd591157a3f3c71d9ec HEAD -- preview/{connections,validate,inventory,decision,prediction,engine}.mjs data worker/reports.mjs
-          for f in preview/{app,live,session,evidence,skiability}.mjs worker/lifts.mjs tests/brighton-reliability.mjs; do node --check "$f"; done
+          git merge-base --is-ancestor 7e85d69b7efa5139ae7166c1377d53e0dd5c9e0b HEAD
+          git diff --exit-code 7e85d69b7efa5139ae7166c1377d53e0dd5c9e0b HEAD -- preview/{connections,validate,inventory,decision,prediction}.mjs data worker/reports.mjs
+          for f in preview/{app,live,engine,session,evidence,skiability}.mjs worker/lifts.mjs tests/brighton-reliability.mjs; do node --check "$f"; done
           node tests/brighton-reliability.mjs
       - name: Brighton mobile smoke
         run: |

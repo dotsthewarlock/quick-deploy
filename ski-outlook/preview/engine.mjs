@@ -209,13 +209,13 @@ export function update(id,dates,notify,historyDays=4){
   return pending.get(key)?.then(notify)
  }))
 }
-export function outlook(id,date,selection,lesson,terrain){
+export function outlook(id,date,selection,lesson,terrain,pilot=false){
  const tz=RES[id].tz,today=localDay(Date.now(),tz),saved=weather.get(id)
  const days=daynum(date)-daynum(today),m=metrics(saved?.ens,date,tz,lesson)
- const q=tripScore({resort_id:id},{date,days,m},terrain,selection)
+ const q=pilot?{kind:m?'forecast':'missing'}:tripScore({resort_id:id},{date,days,m},terrain,selection)
  const det=saved?.det,w=det&&Date.now()-det.received<12*HOUR?det:null
- const daily=metrics(w,date,tz),values=w?.members[0][0].filter((x,i)=>finite(x)&&localDay(w.t[i]*1000,tz)===date)||[]
- return {score:finite(q.value)?sciRound(q.value):null,kind:q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
+ const daily=metrics(w,date,tz,pilot?lesson:null),values=w?.members[0][0].filter((x,i)=>finite(x)&&localDay(w.t[i]*1000,tz)===date)||[]
+ return {score:finite(q.value)?sciRound(q.value):null,kind:pilot&&daily?'forecast':q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
  low:values.length?Math.min(...values):null,high:values.length?Math.max(...values):null,
  stamp:daily?w.received:m?saved.ens.received:null}
 }

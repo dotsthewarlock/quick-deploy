@@ -1,18 +1,18 @@
-import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=181'
-import {assess,present} from './skiability.mjs?v=182'
-import {remember} from './session.mjs?v=182'
+import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=190'
+import {assess} from './skiability.mjs?v=190'
+import {remember} from './session.mjs?v=190'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
-import {project,conditions} from './prediction.mjs?v=176'
+import {project,conditions,datedPlan} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=181';
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=190';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
-import {RES,validDate,localDay,daynum,update,outlook,sessionWeather} from './engine.mjs?v=180'
+import {RES,validDate,localDay,daynum,update,outlook,sessionWeather} from './engine.mjs?v=190'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function put(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -245,20 +245,20 @@ function paint(){
   if(recent!==saved)put(key,recent)
  }
  function scoreFor(d,v=terrainFor(d)){
-  const base=outlook(id,d,[...chosen],lesson,enabled?null:v)
+  const base=outlook(id,d,[...chosen],lesson,enabled?null:v,enabled)
   if(!enabled)return base
   const days=daynum(d)-daynum(current)
   const {w,anchor,tz,wet,stop}=sessionWeather(id,d,lesson,at)
   const hist=days>=0&&days<=14?weatherHistory(w,anchor,at,tz,wet,stop):null
-  const result=assess({snow,hist,ops,recent,metrics:base.metrics,view:v,days,chosen:[...chosen]})
-  return {...present(base,result,days),hist}
+  const result=assess({plan:datedPlan(data,feed,d,at),lesson,snow,hist,ops,recent,metrics:base.metrics,view:v,days,chosen:[...chosen]})
+  return {...base,...result,hist}
  }
- const nextSession=enabled&&day===current&&dates.length===1&&ops?.ended
+ const nextSession=enabled&&rolling&&day===current&&ops?.ended
  const target=nextSession?add(current,1):day
  const view=terrainFor(target),q=scoreFor(target,view),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{
   const result=dates[i]===day?q:scoreFor(dates[i])
-  b.lastChild.textContent=result.blocked?'—':result.score?(result.mode==='Estimate'||result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
+  b.lastChild.textContent=result.blocked&&!enabled?'—':result.score?(result.mode==='Estimate'||result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
  })
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
  const score=enabled?'<div><strong>'+(q.score??'—')+'</strong><small>'+q.mode+'</small></div>':q.blocked?'<div><strong>—</strong><small>Unavailable</small></div>':q.score?'<div><strong>'+q.score+'</strong><small>'+(q.mode||{forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
@@ -271,7 +271,7 @@ function paint(){
  const checked=state?.liftFresh&&state.trailFresh?local(feed.checked):''
  const stampNote=!future&&tab==='weather'&&q.mode&&q.mode!=='Weather only'&&checked?
   ' · Lift report '+local(feed.liftTime)+' · Trail report '+local(feed.trailTime)+' · Checked '+checked+' local':''
- const source=q.mode==='Estimated'?' · Today’s report '+local(view.sourceTime)+' local':''
+ const source=!enabled&&q.mode==='Estimated'?' · Today’s report '+local(view.sourceTime)+' local':''
  $('basis').textContent=q.reason?evidence+q.reason+stampNote+source:!future&&state?.pre?'Scheduled terrain · Opening unconfirmed':''
  if(enabled){
   const flag=q.confidence==='Insufficient'?'Limited evidence':q.confidence+' confidence'
@@ -299,9 +299,9 @@ function paint(){
    if(snow){
     rows.push(['Reported base',cm(snow.base)],['Snow · 24h / 48h / 7d',snow.totals.map(x=>x??'—').join(' / ')+' cm'],['Snow report · local',fmt(localDay(snow.observedAt,RES[id].tz))+' '+local(snow.observedAt)])
    }
-   if(h)rows.push(['Model history',h.hours+' h past · '+h.forecastHours+' h forecast'],['Modeled thaw · '+Math.min(h.hours+h.forecastHours,72)+'h',number(h.thaw+h.projectedThaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
+   if(h)rows.push(['Model history',h.hours+' h past · '+h.forecastHours+' h forecast'],['Weighted thaw · '+(h.hours+h.forecastHours)+'h',number(h.thaw+h.projectedThaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
    if(q.signals)rows.push(['Trail fit · 75%',Math.round(q.terrain.runFit*100)+'%'],['Lift fit · 25%',q.terrain.liftFit==null?'—':Math.round(q.terrain.liftFit*100)+'%'])
-   if(q.quality)rows.push(['Conditions · terrain',Math.round(q.quality.low*100)+(q.quality.used<.999?'–'+Math.round(q.quality.high*100):'')+' · '+Math.round(100*q.terrain.low)+(q.terrain.liftFit==null?'–'+Math.round(100*q.terrain.high):'')])
+   if(q.quality)rows.push(['Conditions · terrain',Math.round(q.quality.value*100)+' · '+Math.round(q.terrain.value*100)])
   }
   $('list').innerHTML='<h2>'+fmt(target)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
   return

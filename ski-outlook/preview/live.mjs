@@ -1,3 +1,4 @@
+import {registry} from './connections.mjs?v=174'
 import {datedPlan} from './prediction.mjs?v=176';
 import {hasHours,plannedOut,scheduleFit} from './decision.mjs?v=175';
 import {validate} from './validate.mjs?v=174';
@@ -117,11 +118,24 @@ export function model(data,feed,now=Date.now()){
  const afterHours=sessionWindows.length>0&&sessionWindows.every(r=>clock>=r.hours[1])
  // These edges bound potential terrain only. They never enter live counts.
  const eligible=t=>t&&!t.partial&&!t.restricted&&levels.includes(t.level)
+ function potential(l){
+  const routes=links.get(l.id).out.filter(({record,via})=>eligible(record)&&(!via||eligible(via)))
+   .map(({record:t})=>({name:t.name,level:t.level}))
+  // Only verified direct edges omitted from the report. A published record
+  // always wins, including restrictions, conflicting identities and parks.
+  for(const e of registry.brighton.lifts[l.id]?.out?.edges||[]){
+   if(e.kind!=='direct'||e.via||e.state!=='verified'||!e.evidence)continue
+   const [id,name]=Array.isArray(e.trail)?e.trail:[null,e.trail]
+   if(feed.trails.some(t=>t.name===name||(id!=null&&t.id===id)))continue
+   const mapped=Object.values(data.trails||{}).find(t=>t.name===name)
+   if(eligible(mapped))routes.push({name,level:mapped.level,physical:true})
+  }
+  return routes
+ }
  const nextLifts=health==='Reconciled'?rows.filter(r=>r.l.role!=='transport').map(r=>({
   l:r.l,expected:!!r.hours&&r.status!=='Scenic Only',
   routes:plannedOut(links.get(r.l.id)),
-  possible:links.get(r.l.id).out.filter(({record,via})=>eligible(record)&&(!via||eligible(via)))
-   .map(({record:t})=>({name:t.name,level:t.level}))
+  possible:potential(r.l),hours:r.hours,status:r.status
  })):null
 
  const n=status=>rows.filter(r=>r.status===status).length;
@@ -172,7 +186,7 @@ export function model(data,feed,now=Date.now()){
    })};
   }
  }
- return {terrain,pre,...(brighton?{health,nextLifts,beforeHours,afterHours,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ return {terrain,pre,...(brighton?{health,nextLifts,beforeHours,afterHours,clock,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};

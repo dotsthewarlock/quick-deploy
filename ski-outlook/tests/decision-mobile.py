@@ -66,6 +66,19 @@ with sync_playwright() as p:
     print('Schedule-first',basis)
     assert 'Estimate' in stats and '–' not in stats and page.locator('#pick').is_hidden(),stats
     assert 'Lifts high' in basis and 'Terrain low' in basis and 'Chair 2' in basis,basis
+    def toggle(level):
+     page.locator('#filters button').filter(has_text=level).first.click()
+     return page.locator('#stats strong').inner_text()
+    toggle('Black')
+    mixed=toggle('Blue')
+    assert mixed.isdigit() and int(mixed)<=int(stats.splitlines()[0]),mixed
+    assert 'Carpet 10' in page.locator('#basis').inner_text()
+    assert toggle('Green')=='—'
+    assert 'Weather only' not in page.locator('#stats').inner_text()
+    print('Mobile green/black',mixed,'black only unavailable')
+    toggle('Green')
+    toggle('Blue')
+    toggle('Black')
   b.close()
   sys.exit(0)
  state='fresh'

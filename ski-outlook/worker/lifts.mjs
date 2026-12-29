@@ -52,6 +52,7 @@ export function parse(resort,raw,checked){
   countFlags(d.GroomingAreas.flatMap(a=>a.Trails),'IsGroomed','groomed');
   lifts=d.Lifts.map(l=>lift(l.Name,l.Status,l.OpenTime,l.CloseTime,l.WaitTimeInMinutes,l.Id));
   trails=d.GroomingAreas.flatMap(a=>a.Trails.map(t=>({...trail(t.Name,t.IsOpen===true?'Open':t.IsOpen===false?'Closed':null,t.Difficulty),
+   ...(resort==='brighton'?{groomed:t.IsGroomed===true,making:t.IsSnowMaking===true||t.IsSnowmaking===true}:{}),
    id:t.Id,area:name(a.Name),restricted:/staff only|ski school only|race only|private event/i.test(t.TrailInfo||''),partial:/partial|upper only|lower only/i.test(t.TrailInfo||'')} )));
  }else{
   const d=JSON.parse(raw);
