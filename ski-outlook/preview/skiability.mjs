@@ -1,4 +1,5 @@
-import {recentSnow} from './evidence.mjs?v=180r2'
+import {session} from './session.mjs?v=181'
+import {recentSnow} from './evidence.mjs?v=181'
 import {influence} from './prediction.mjs?v=176'
 
 // Pilot parameters. Relative indices, not physical snow-depth or probability estimates.
@@ -36,7 +37,7 @@ export function quality({snow,hist,ops,metrics,days},config=weights){
  const known=Object.keys(parts).filter(k=>Number.isFinite(parts[k]))
  const used=sum(known.map(k=>config[k]))
  const floor=sum(known.map(k=>config[k]*parts[k]))
- const conflict=!!snow?.conflict||(official!=null&&modeled!=null&&Math.abs(official-modeled)>5)
+ const conflict=!!snow?.conflict||(!hist?.forecastHours&&official!=null&&modeled!=null&&Math.abs(official-modeled)>5)
  return {parts,used,low:floor,high:Math.min(1,floor+1-used),conflict}
 }
 
@@ -74,7 +75,8 @@ export function suitability(ops,chosen,plan,tomorrow=false){
  }
  const available=[...relevant.values()].filter(l=>l.status===(tomorrow&&!grouped?'Expected':scheduled?'Scheduled':'Open'))
  const capacity=sum(available.map(l=>['tow','carpet'].includes(l.type)&&!chosen.includes('Green')?.25:.55))
- const liftFit=relevant.size?cap(capacity):null
+ // Diminishing returns preserve the first chair's contribution.
+ const liftFit=relevant.size?1-Math.pow(.45,capacity/.55):null
  // Unknown lift mapping yields an interval for the 25% share, never a veto.
  return {groups,n,available:available.length,liftFit,runFit,
   low:.75*runFit+.25*(liftFit??0),high:.75*runFit+.25*(liftFit??1)}
@@ -83,7 +85,8 @@ const metricsAvailable=m=>m?.points&&m.visibilityCount>0
 const round=x=>Math.round(20*x)*5
 export function assess(input,config=weights){
  const {snow,hist,ops,days,view,chosen}=input
- const scheduled=view?.scheduled===true||(!days&&ops?.pre===true)
+ const forecast=session(ops,days,view,input.recent)
+ const scheduled=view?.scheduled===true||(!days&&ops?.pre===true&&!forecast)
  const blocked=reason=>({score:null,blocked:true,mode:'Closed',confidence:'High',reason})
  const missing=reason=>({score:null,blocked:false,mode:'Insufficient',confidence:'Insufficient',reason})
  if(view?.closed&&(days===0||scheduled))return blocked(view.notice||'Confirmed closure')
@@ -91,31 +94,33 @@ export function assess(input,config=weights){
  if(days<0||days>14)return missing('Outside skiability window')
  if(view?.scheduled&&!view.counts)return missing(view.notice||'Incomplete schedule')
  const exact=(scheduled||!days)&&!!view?.counts
- const terrain=suitability(ops,chosen,exact?view:null,days===1&&!scheduled)
+ const terrain=suitability(forecast?.ops??ops,chosen,exact&&!forecast?view:null,!!forecast||days===1&&!scheduled)
  if(!terrain||terrain.empty){
-  if(terrain?.empty&&exact)return blocked('No selected runs '+(scheduled?'scheduled':'open'))
+  if(terrain?.empty&&!forecast&&(exact||(!days&&ops?.nextLifts&&!ops.pre)))return blocked('No selected runs '+(scheduled?'scheduled':'open'))
   return missing(terrain?.empty?'No matching runs confirmed':'Current terrain unavailable')
  }
  if(days&&!scheduled&&!(days===1&&ops?.nextLifts)&&(ops?.pre||ops?.night))return missing('No comparable daytime report')
  const q=quality(input,config)
- if(q.used<.64||q.parts.surface==null)return missing('Limited snow evidence')
+ if(!q.used||(q.used<=.2&&q.parts.comfort!=null))return missing('Limited snow evidence')
+ // No observation yet: verified routes give a ceiling, never a live count.
+ if(forecast?.bounded)terrain.low=0
  const share=scheduled?1:influence(days)
  const lo=round(q.low*(1-share*(1-terrain.low)))
  const hi=round(q.high*(1-share*(1-terrain.high)))
- if(hi-lo>35)return missing('Too little evidence for a reliable range')
+
  const partial=!exact&&!ops?.complete
- const low=!snow||partial||q.conflict||q.used<.99||terrain.liftFit==null||!hist||hist.hours<72||days>3
+ const low=!!forecast||!snow||partial||q.conflict||q.used<.99||terrain.liftFit==null||!hist||hist.hours<72||days>3
  const high=!low&&!days&&!scheduled&&snow?.surface&&snow.totals.every(x=>x!=null)&&hist.hours===168&&input.metrics?.visibilityCount>0
  const confidence=low?'Low':high?'High':'Medium'
  const labels=terrain.groups.map(c=>c.n+' '+(c.k==='DoubleBlack'?'double black':c.k.toLowerCase())).join(' · ')
- const reasons=[view?.notice,scheduled?'Scheduled':days?'Estimated · '+Math.round(share*100)+'% terrain influence':'Reported',
-  labels,days===1&&!scheduled&&ops?.nextLifts&&terrain.liftFit!=null?terrain.available+(terrain.available===1?' matching lift expected':' matching lifts expected'):null,partial?'limited coverage':null,terrain.liftFit==null?'lift fit unknown':null,
+ const reasons=[view?.notice,forecast?.bounded?'Possible range · Trails unconfirmed':forecast?.prior?'Based on recent terrain':forecast?'Expected terrain':scheduled?'Scheduled':days?'Estimated · '+Math.round(share*100)+'% terrain influence':'Reported',
+  forecast?.bounded?null:labels,forecast&&terrain.liftFit!=null?terrain.available+(terrain.available===1?' matching lift expected':' matching lifts expected'):null,partial?'limited coverage':null,terrain.liftFit==null?'lift fit unknown':null,
   !days&&snow?.surface,days<=3&&snow?.base!=null?snow.base+' cm base':null,
   hist?.refreeze?'refreeze risk':hist?.thaw>=48?'sustained thaw':null,q.conflict?(snow?.conflict?'inconsistent snow totals':'model and snow report differ'):null,
   !snow?'snow report unavailable':null,
   !hist?'weather history missing':hist.hours<168?'short history':null,
   !metricsAvailable(input.metrics)?'weather incomplete':null]
- return {score:lo===hi?String(lo):lo+'–'+hi,low:lo,high:hi,blocked:false,mode:scheduled?'Scheduled':days?'Estimate':'Skiability',
+ return {score:lo===hi?String(lo):lo+'–'+hi,low:lo,high:hi,blocked:false,mode:forecast?'Estimate':scheduled?'Scheduled':days?'Estimate':'Live',
   confidence,reason:reasons.filter(Boolean).join(' · '),quality:q,terrain}
 }
 
@@ -123,7 +128,7 @@ export function assess(input,config=weights){
 // calculated without terrain so a fallback can never include a terrain penalty.
 export function present(base,result,days){
  const {low,high,...summary}=result
- if(days>0&&!result.blocked&&result.score==null&&base.score!=null){
+ if(days>=0&&!result.blocked&&result.score==null&&base.score!=null){
   const weather=base.kind==='forecast'
   return {...base,mode:weather?'Weather only':base.kind==='history'?'Historical':'Weather trend',
    confidence:'Insufficient',reason:result.reason+' · Skiability unavailable'}

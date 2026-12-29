@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {project} from '../preview/prediction.mjs'
+import {remember} from '../preview/session.mjs'
 import fs from 'node:fs'
 import {parse} from '../worker/lifts.mjs'
 import {model} from '../preview/live.mjs'
@@ -15,7 +16,7 @@ const parseFeed=(labels,input=payload)=>parse('brighton',labels+'<script>FR.Terr
 const labels='<b>3 / 12</b> Lifts Open <div>4 / 25</div> trails Open'
 const f=parseFeed(labels)
 const m=x=>model(d,x,now)
-const inferred=x=>m(x).rows.filter(r=>r.presumedOff).length
+const inferred=x=>m(x).rows.filter(r=>r.inferred).length
 assert.equal(inferred(f),9)
 assert.equal(inferred(parseFeed(labels.replace('25','26'))),9)
 assert.equal(m(f).health,'Reconciled')
@@ -25,7 +26,7 @@ zero.Lifts.forEach(l=>l.Status='Closed')
 zero.GroomingAreas[0].Trails.forEach(t=>t.IsOpen=false)
 const closed=parseFeed('0 / 12 Lifts Open 0 / 25 Trails Open',zero)
 assert.equal(inferred(closed),9)
-assert.equal(m(closed).rows.filter(r=>r.status==='Closed').length,3)
+assert.equal(m(closed).rows.filter(r=>r.status==='Closed').length,12)
 for(const x of [parseFeed(''),parseFeed(labels+' 1/12 Lifts Open'),parseFeed('2/12 Lifts open 4/25 Trails open'),
  parseFeed(labels.replace('4 / 25','3 / 25')),{...f,checked:now-660000},{...f,liftTime:now-10800000},
  {...f,retrievedOnly:true},{...f,lifts:f.lifts.map((l,i)=>i?l:{...l,id:9999})},
@@ -45,7 +46,7 @@ assert.equal(suitability(planned,['Blue']).available,1)
 const base={score:'80',kind:'forecast',low:-6,high:3}
 const missing=assess({days:1,chosen:['Blue']})
 assert.equal(present(base,missing,1).mode,'Weather only')
-assert.equal(present(base,missing,0).score,null)
+assert.equal(present(base,missing,0).mode,'Weather only')
 assert.equal(present(base,assess({days:1,view:{scheduled:true,closed:true}}),1).score,null)
 assert.equal(present(base,{low:25,high:35,score:'25–35'},0).high,3)
 // Evening report: the live list is closed. Only tomorrow can infer from hours.
@@ -61,7 +62,7 @@ const input={days:1,ops:forecast,chosen:['Blue'],snow:{base:40},hist:{hours:168,
 const estimate=assess(input)
 assert.equal(estimate.mode,'Estimate')
 assert.equal(estimate.terrain.available,1)
-assert.equal(estimate.terrain.low,.75*estimate.terrain.runFit+.25*.55)
+assert(Math.abs(estimate.terrain.low-(.75*estimate.terrain.runFit+.25*.55))<1e-10)
 assert.equal(assess({...input,days:2}).terrain.available,0)
 for(const start of [null,'22:00','bad']){
  const x={...after,lifts:after.lifts.map(l=>l.id===3299?{...l,start}:l)}
@@ -78,3 +79,34 @@ const midnight=Date.parse('2026-12-29T05:01Z')
 assert.equal(model(d,{...after,checked:midnight,liftTime:midnight-120000,trailTime:midnight-120000},midnight).nextLifts,null)
 console.log('PASS Brighton tomorrow hours, override, stale, rollover, selected 75/25, live isolation')
 console.log('PASS Brighton totals, conflicts, freshness, explicit vs inferred, live vs scheduled, fallback, closure, temperature isolation')
+
+// 01:44 ET, Brighton report at 01:36. No trail has IsOpen=true.
+const at=Date.parse('2026-12-29T06:44Z')
+const overnight={...closed,checked:at,liftTime:at-480000,trailTime:at-480000,
+ lifts:closed.lifts.map(l=>({...l,status:'Scheduled'}))}
+const early=model(d,overnight,at)
+assert.equal(early.health,'Reconciled')
+assert.equal(early.openRuns.length,0)
+assert.equal(early.rows.filter(r=>r.status==='Scheduled').length,3)
+assert.equal(early.rows.filter(r=>r.status==='Closed').length,9)
+const dawn={...input,days:0,chosen:['Green','Blue'],ops:operations(overnight,early,at),snow:{base:38,totals:[0,0,0]}}
+const cold=assess(dawn)
+assert(cold.score&&cold.mode==='Estimate'&&cold.low===0&&cold.high>0&&cold.confidence==='Low')
+const recent=remember(ops,null,now)
+assert(recent&&remember(dawn.ops,recent,at)===recent)
+assert.equal(remember(null,recent,now+37*3600000),null)
+const warm=assess({...dawn,recent})
+assert(warm.low>0&&warm.terrain.available===1&&warm.reason.includes('recent terrain'))
+const last={...closed,checked:evening,liftTime:evening,trailTime:evening}
+const endOps=operations(last,model(d,last,evening),evening)
+assert(endOps.ended)
+assert.equal(assess({...dawn,ops:endOps,recent,days:1}).terrain.available,1)
+assert(assess({...dawn,view:{scheduled:true,closed:true},recent}).blocked)
+const unknown={...overnight,lifts:overnight.lifts.map(l=>({...l,status:'Unknown'})),trails:overnight.trails.map(t=>({...t,status:'Unknown'}))}
+assert(model(d,unknown,at).rows.every(r=>r.status==='Closed'))
+assert.equal(model(d,{...unknown,totals:f.totals},at).nextLifts,null)
+assert.equal(assess({...dawn,ops}).mode,'Live')
+const pair={counts:[{k:'Blue',n:2,lifts:new Map([['a','Open'],['b','Open']])}]}
+const fit=suitability(ops,['Blue'],pair).liftFit
+assert(fit>.55&&fit<1)
+console.log('PASS 01:44 ET synthetic replay, cold',cold.score,'recent',warm.score,'live, closed, rollover, conflicts and diminishing returns')

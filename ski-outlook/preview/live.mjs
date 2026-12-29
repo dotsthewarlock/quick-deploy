@@ -15,14 +15,19 @@ function reconcile(feed,validation,rows,freshReports){
  const matched=new Set([...links.values()].map(x=>x.lift).filter(Boolean))
  if(!lifts.length||!feed.trails.length||matched.size!==lifts.length||
     trails.size!==feed.trails.length||[...trails.values()].some(t=>!t)||
-    lifts.some(l=>!Number.isSafeInteger(l.id)||!['Open','Closed','Scheduled','Delayed','On hold','Scenic Only'].includes(l.status))||
-    feed.trails.some(t=>!Number.isSafeInteger(t.id)||!['Open','Closed'].includes(t.status)))return 'Partial records'
+    lifts.some(l=>!Number.isSafeInteger(l.id)||!['Open','Closed','Scheduled','Delayed','On hold','Scenic Only','Unknown'].includes(l.status))||
+    feed.trails.some(t=>!Number.isSafeInteger(t.id)||!['Open','Closed','Unknown'].includes(t.status)))return 'Partial records'
  for(const key of ['lifts','trails']){
   const {open,total}=totals[key],items=feed[key]
   if(!Number.isInteger(total)||total<items.length||open!==items.filter(x=>x.status==='Open').length)return 'Totals disagree'
  }
  if(totals.lifts.total!==rows.length||rows.filter(r=>r.status==='Open').length!==totals.lifts.open)return 'Inventory or hours differ'
- for(const r of rows)if(!links.get(r.l.id).lift)r.presumedOff=true
+ for(const r of rows)if(r.status==='Unknown'){
+  r.inferred=true
+  r.status='Closed'
+ }
+ // Keep the raw report intact. Normalize only after reconciling both counters.
+ for(const [id,t] of trails)if(t.status==='Unknown')trails.set(id,{...t,status:'Closed'})
  return 'Reconciled'
 }
 
@@ -107,11 +112,18 @@ export function model(data,feed,now=Date.now()){
  const brighton=data.resort==='brighton'
  const health=brighton?reconcile(feed,validation,rows,liftFresh&&trailFresh&&fresh(feed.checked,now,10)&&fresh(feed.liftTime,now,120)&&fresh(feed.trailTime,now,120)):null
  // Keep the next-session inference separate from live statuses and trail counts.
+ const sessionWindows=health==='Reconciled'?rows.filter(r=>r.hours&&r.l.role!=='transport'&&r.status!=='Scenic Only'):[]
+ const beforeHours=sessionWindows.length>0&&sessionWindows.every(r=>clock<r.hours[0])
+ const afterHours=sessionWindows.length>0&&sessionWindows.every(r=>clock>=r.hours[1])
+ // These edges bound potential terrain only. They never enter live counts.
+ const eligible=t=>t&&!t.partial&&!t.restricted&&levels.includes(t.level)
  const nextLifts=health==='Reconciled'?rows.filter(r=>r.l.role!=='transport').map(r=>({
   l:r.l,expected:!!r.hours&&r.status!=='Scenic Only',
-  routes:plannedOut(links.get(r.l.id))
+  routes:plannedOut(links.get(r.l.id)),
+  possible:links.get(r.l.id).out.filter(({record,via})=>eligible(record)&&(!via||eligible(via)))
+   .map(({record:t})=>({name:t.name,level:t.level}))
  })):null
- const presumed=rows.filter(r=>r.presumedOff).length
+
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
  if(pre)parts.push(n('Scheduled')+' scheduled · Before opening');
@@ -122,10 +134,10 @@ export function model(data,feed,now=Date.now()){
   parts.push(n('Open')+' open');
   if(n('Scheduled'))parts.push(n('Scheduled')+' scheduled');
   if(n('Scenic Only'))parts.push(n('Scenic Only')+' scenic');
-  if(n('Unknown')>presumed)parts.push((n('Unknown')-presumed)+' unconfirmed');
+  if(n('Unknown'))parts.push(n('Unknown')+(brighton?' unavailable':' unconfirmed'));
  }
- if(presumed)parts.push(presumed+' presumed off')
- if(brighton&&health!=='Reconciled'&&valid)parts.push(health)
+ if(brighton&&n('Closed'))parts.push(n('Closed')+' closed')
+ if(brighton&&health!=='Reconciled'&&valid)parts.push('Unavailable · '+health)
  if(trailFresh&&!pre&&!ended&&(!evening||night)){
   const records=[...trails.values()].filter(Boolean);
   const publicRuns=records.filter(openTrail);
@@ -160,14 +172,18 @@ export function model(data,feed,now=Date.now()){
    })};
   }
  }
- return {terrain,pre,...(brighton?{health,nextLifts,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ return {terrain,pre,...(brighton?{health,nextLifts,beforeHours,afterHours,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
 
 // Exact plans only. Estimates are computed separately from live counts.
 export function tripTerrain(data,feed,state,date,today,now=Date.now()){
- if(date===today)return state?.terrain
+ if(date===today){
+  if(data?.resort==='brighton'&&datedPlan(data,feed,date,now)?.operations?.status==='Closed')
+   return {closed:true,scheduled:true,notice:'Confirmed mountain closure'}
+  return state?.terrain
+ }
  if(date<today||!state?.valid)return null
  const p=datedPlan(data,feed,date,now)
  if(!p||!Array.isArray(p.lifts)||!Array.isArray(p.trails))return null

@@ -26,10 +26,11 @@ def route(r):
  if state=='missing':return r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'},body='{}')
  t=now-86400000 if state=='stale' else now
  if k=='brighton' and state.startswith('pilot'):
+  early=state=='pilot-early'
   if state=='pilot-stale':t-=3*3600000
-  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=now,liftTime=t,trailTime=t,context=dict(groomed=4),totals=dict(lifts=dict(open=3,total=12),trails=dict(open=4,total=25)),
-   lifts=[dict(id=i,name=n,status='Open',start='09:00',end='21:00') for i,n in ids[k]['lifts']],
-   trails=[dict(id=i,name=n,status='Open',level='Blue' if i in [3293,3294] else 'TerrainPark') for i,n in ids[k]['trails']]))
+  return r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=now,liftTime=t,trailTime=t,context=dict(groomed=4),totals=dict(lifts=dict(open=0 if early else 3,total=12),trails=dict(open=0 if early else 4,total=25)),
+   lifts=[dict(id=i,name=n,status='Scheduled' if early else 'Open',start='09:00',end='21:00') for i,n in ids[k]['lifts']],
+   trails=[dict(id=i,name=n,status='Closed' if early else 'Open',level='Blue' if i in [3293,3294] else 'TerrainPark') for i,n in ids[k]['trails']]))
  ops=dict(status='Open',start='13:00' if state=='early' else '08:00',end='16:00')
  r.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(resort=k,checked=t,liftTime=t,trailTime=t,operations=ops,context={'groomed':7,'snowmaking':2},schedules=[dict(resort=k,date='2026-12-28',checked=t,confirmed=True,operations=dict(status='Closed'))] if state=='closure' else [],lifts=[dict(id=i,name=n,**ops) for i,n in ids[k]['lifts']],trails=[dict(id=i,name=n,status='Open',level='Green') for i,n in ids[k]['trails']]))
 with sync_playwright() as p:
@@ -44,7 +45,10 @@ with sync_playwright() as p:
  if sys.argv[1:] and sys.argv[1:]!=['--brighton-only']:raise ValueError('Unknown smoke scope')
  if sys.argv[1:]==['--brighton-only']:
   page.set_viewport_size(dict(width=360,height=780))
-  for state,query in [('pilot','tab=lifts'),('pilot-tomorrow','tab=lifts&dates=2026-12-28')]:
+  for state,hour in [('pilot-early',6),('pilot',17)]:
+   now=int(datetime.datetime(2026,12,29,hour,44,tzinfo=datetime.timezone.utc).timestamp()*1000)
+   page.clock.set_fixed_time(datetime.datetime.fromtimestamp(now/1000,datetime.timezone.utc))
+   query='tab=lifts'
    page.goto(base+'preview/?resort=brighton&levels=green,blue&'+query,wait_until='networkidle')
    stats=page.locator('#stats').inner_text()
    print('Brighton',state,stats.replace('\\n',' '),page.locator('#overview').inner_text())
@@ -52,13 +56,13 @@ with sync_playwright() as p:
    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.body).backgroundColor==='rgb(16, 20, 25)'")
    assert '-5°C' in stats,stats
    if state=='pilot':
-    assert '9 presumed off' in page.locator('#overview').inner_text()
+    assert '9 closed' in page.locator('#overview').inner_text()
     assert 'Chair 2' in page.locator('#pick').inner_text()
-    assert 'Skiability' in stats
+    assert 'Live' in stats
    else:
     overview=page.locator('#overview').inner_text()
-    assert 'Expected tomorrow' in overview and 'Chair 2' in overview and 'Operations below are for today' in overview,overview
-    assert 'Estimate' in stats and 'matching lift expected' in page.locator('#basis').inner_text(),page.locator('#basis').inner_text()
+    assert '3 scheduled' in overview and '9 closed' in overview and 'presumed' not in overview,overview
+    assert 'Estimate' in stats and '–' in stats and page.locator('#pick').is_hidden(),stats
   b.close()
   sys.exit(0)
  state='fresh'

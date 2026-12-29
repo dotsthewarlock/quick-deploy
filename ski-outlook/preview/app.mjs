@@ -1,10 +1,11 @@
-import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180r2'
-import {assess,present} from './skiability.mjs?v=180r2'
+import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=181'
+import {assess,present} from './skiability.mjs?v=181'
+import {remember} from './session.mjs?v=181'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=180r2';
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=181';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -180,8 +181,8 @@ function liftList(state,feed){
  let best=null;
  for(const row of state.rows){
   const {l,status,hours,wait,incoming,outgoing}=row;
-  const hoursText=row.presumedOff?'Off*':({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
-  const title=row.presumedOff?'Presumed off · omitted from reconciled report':status==='Unknown'?'Unconfirmed':status;
+  const hoursText=id===pilot.id&&status==='Unknown'?'—':({'Closed':'Closed','On hold':'Hold','Delayed':'Delay','Scenic Only':'Scenic'})[status]||(hours?hours.map(clock).join('–'):'');
+  const title=status==='Unknown'?(id===pilot.id?'Unavailable':'Unconfirmed'):status;
   const duration=published(id,l)
   const qualifier=duration?.[2]==='<'?'&lt;':''
   const spec=[types[l.type],l.type==='carpet'?'1 rider':l.capacity&&l.capacity+' seats',l.lengthM&&l.lengthM+' m long',l.verticalM&&l.verticalM+' m vertical'].filter(Boolean).join(' · ');
@@ -193,14 +194,14 @@ function liftList(state,feed){
   if(!areas.has(l.area))areas.set(l.area,[]);
   const {rank,n,recommended}=priority(row,chosen);
   if(recommended&&(!best||rank<best.rank))best={rank,n,l,status,hours};
-  areas.get(l.area).push({status:row.presumedOff?'Presumed':status,rank,html});
+  areas.get(l.area).push({status,rank,html});
  }
  $('list').innerHTML=[...areas].sort((a,b)=>Math.min(...a[1].map(x=>x.rank))-Math.min(...b[1].map(x=>x.rank))).map(([area,rows])=>{
   const known=rows.filter(r=>r.status!=='Unknown'),open=known.filter(r=>r.status==='Open').length;
   const scheduled=known.filter(r=>r.status==='Scheduled').length;
   const scenic=known.filter(r=>r.status==='Scenic Only').length;
-  const presumed=rows.filter(r=>r.status==='Presumed').length;
-  const note=known.length?open+'/'+rows.length+' open'+(presumed?' · '+presumed+' presumed off':'')+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+' unknown':''):'No status';
+  const closed=id===pilot.id?rows.filter(r=>r.status==='Closed').length:0;
+  const note=known.length?open+'/'+rows.length+' open'+(closed?' · '+closed+' closed':'')+(scenic?' · '+scenic+' scenic':'')+(scheduled?' · '+scheduled+' scheduled':'')+(known.length<rows.length?' · '+(rows.length-known.length)+(id===pilot.id?' unavailable':' unknown'):''):id===pilot.id?'Unavailable':'No status';
   return '<h2>'+esc(area)+'<span>'+note+'</span></h2>'+rows.sort((a,b)=>a.rank-b.rank).map(x=>x.html).join('');
  }).join('');
  if(best){
@@ -237,16 +238,24 @@ function paint(){
  const terrainFor=d=>project(data,feed,state,d,daynum(d)-daynum(current),tripTerrain(data,feed,state,d,current,at),lesson,at)
  const snow=enabled?snowReport(entry?.report,id,at):null
  const ops=enabled?operations(feed,state,at):null
+ let recent=null
+ if(enabled&&ops){
+  const key='ski.brighton.lastSession.v1',saved=get(key,null)
+  recent=remember(ops,saved,at)
+  if(recent!==saved)put(key,recent)
+ }
  function scoreFor(d,v=terrainFor(d)){
   const base=outlook(id,d,[...chosen],lesson,enabled?null:v)
   if(!enabled)return base
   const days=daynum(d)-daynum(current)
   const {w,anchor,tz,wet,stop}=sessionWeather(id,d,lesson,at)
   const hist=days>=0&&days<=14?weatherHistory(w,anchor,at,tz,wet,stop):null
-  const result=assess({snow,hist,ops,metrics:base.metrics,view:v,days,chosen:[...chosen]})
+  const result=assess({snow,hist,ops,recent,metrics:base.metrics,view:v,days,chosen:[...chosen]})
   return {...present(base,result,days),hist}
  }
- const view=terrainFor(day),q=scoreFor(day,view),m=q.metrics
+ const nextSession=enabled&&day===current&&dates.length===1&&ops?.ended
+ const target=nextSession?add(current,1):day
+ const view=terrainFor(target),q=scoreFor(target,view),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{
   const result=dates[i]===day?q:scoreFor(dates[i])
   b.lastChild.textContent=result.blocked?'—':result.score?(result.mode==='Estimate'||result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
@@ -267,12 +276,13 @@ function paint(){
  if(enabled){
   const flag=q.confidence==='Insufficient'?'Limited evidence':q.confidence+' confidence'
   $('basis').textContent=flag+' · '+q.reason
+  if(nextSession)$('overview').textContent='Today ended · Tomorrow’s outlook'+(operating?' · Today’s report below':'')
   if(future){
    let headline=fmt(day)
    if(day===add(current,1)&&!view?.scheduled){
     const next=ops?.nextLifts
     const names=next?.filter(r=>r.expected).map(r=>r.l.shortName)
-    headline=next?'Expected tomorrow · '+(names.join(', ')||'No lifts')+' · '+(next.length-names.length)+' presumed off':'Tomorrow · Lift outlook unknown'
+    headline=next?'Expected tomorrow · '+(names.join(', ')||'No lifts')+' · '+(next.length-names.length)+' closed':'Tomorrow · Lift outlook unavailable'
    }
    $('overview').textContent=headline+(operating?' · Operations below are for today':'')
   }
@@ -288,10 +298,10 @@ function paint(){
    if(snow){
     rows.push(['Reported base',cm(snow.base)],['Snow · 24h / 48h / 7d',snow.totals.map(x=>x??'—').join(' / ')+' cm'],['Snow report · local',fmt(localDay(snow.observedAt,RES[id].tz))+' '+local(snow.observedAt)])
    }
-   if(h)rows.push(['Modeled window',h.hours+' h · '+h.forecastHours+' h forecast'],['Thaw · last '+Math.min(h.hours,72)+'h',number(h.thaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
+   if(h)rows.push(['Model history',h.hours+' h past · '+h.forecastHours+' h forecast'],['Modeled thaw · '+Math.min(h.hours+h.forecastHours,72)+'h',number(h.thaw+h.projectedThaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
    if(q.quality)rows.push(['Conditions · terrain',Math.round(q.quality.low*100)+(q.quality.used<.999?'–'+Math.round(q.quality.high*100):'')+' · '+Math.round(100*q.terrain.low)+(q.terrain.liftFit==null?'–'+Math.round(100*q.terrain.high):'')])
   }
-  $('list').innerHTML='<h2>'+fmt(day)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
+  $('list').innerHTML='<h2>'+fmt(target)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
@@ -352,7 +362,7 @@ function activate(force=false){
  }
  e.loading=true
  frame()
- update(k,dates,()=>{if(id===k)paint()},k===pilot.id?pilot.historyDays:4).finally(()=>{e.loading=false;if(id===k)paint()})
+ update(k,k===pilot.id?[...new Set([...dates,add(today(),1)])]:dates,()=>{if(id===k)paint()},k===pilot.id?pilot.historyDays:4).finally(()=>{e.loading=false;if(id===k)paint()})
 }
 let touch
 $('body').ontouchstart=e=>touch=e.touches.length===1?e.touches[0]:null

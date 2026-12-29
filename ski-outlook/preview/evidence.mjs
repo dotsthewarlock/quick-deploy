@@ -35,7 +35,8 @@ export function history(w,anchor,now,zone,wetBulb,stop){
  if(end<24)return null
  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
  let thaw=0,water=0,freeze=0,making=0,humid=0,ice=false,wet=false,count=0,forecast=0
- const totals=[0,0,0]
+ const totals=[0,0,0],projectedSnow=[0,0,0]
+ let projectedThaw=0,projectedRain=0
  // Use a contiguous suffix. A gap truncates history instead of silently filling zero.
  let first=end
  while(first>0&&end-first<168){
@@ -47,17 +48,18 @@ export function history(w,anchor,now,zone,wetBulb,stop){
  for(let i=first;i<end;i++){
   const at=w.t[i]*1000,t=temps[i],age=end-i,mm=rain[i+1],cm=snow[i+1]
   count++
-  if(at+H>now)forecast++
-  for(const [j,limit] of [24,48,168].entries())if(age<=limit)totals[j]+=cm
+  const projected=at+H>now
+  if(projected)forecast++
+  for(const [j,limit] of [24,48,168].entries())if(age<=limit)(projected?projectedSnow:totals)[j]+=cm
   if(age>72)continue
-  thaw+=Math.max(0,t)
-  water+=mm
+  if(projected){projectedThaw+=Math.max(0,t);projectedRain+=mm}
+  else{thaw+=Math.max(0,t);water+=mm}
   if(mm>0||t>0)wet=true
   else if(wet&&t<0){ice=true}
   // Only subsequent cover clears the modeled refreeze flag.
   if(cm>=2&&t<=0){ice=false;wet=false}
   const hour=Number(clock.format(at))
-  if(age<=24&&(hour<8||hour>=18)){
+  if(!projected&&age<=24&&(hour<8||hour>=18)){
    if(t<=0)freeze++
    if(num(rh[i],100)!=null){humid++;if(wetBulb(t,rh[i])<=-2.5)making++}
   }
@@ -68,9 +70,9 @@ export function history(w,anchor,now,zone,wetBulb,stop){
   if(num(temps[i],55,-70)==null||num(rain[i+1],300)==null)break
   pendingThaw+=Math.max(0,temps[i]);pendingRain+=rain[i+1]
  }
- return {version:1,pendingThaw,pendingRain,source:'weather model',checkedAt:w.received,end:w.t[end]*1000,
-  hours:count,forecastHours:forecast,thaw,rain:water,freeze,refreeze:ice,
-  possibleMaking:humid?making:null,totals:totals.map((x,i)=>count>=[24,48,168][i]?x:null)}
+ return {version:1,pendingThaw:pendingThaw+projectedThaw,pendingRain:pendingRain+projectedRain,projectedThaw,projectedSnow,source:'weather model',checkedAt:w.received,end:w.t[end]*1000,
+  hours:count-forecast,forecastHours:forecast,thaw,rain:water,freeze,refreeze:ice,
+  possibleMaking:humid?making:null,totals:totals.map((x,i)=>count>=[24,48,168][i]?x+projectedSnow[i]:null)}
 }
 
 export function operations(feed,state,now){
@@ -81,6 +83,6 @@ export function operations(feed,state,now){
  const n=key=>Number.isInteger(ctx[key])?num(ctx[key],1000):null
  return {source:'resort',version:1,observedAt:feed.trailTime,lifts,nextLifts:state.nextLifts,
   groomed:n('groomed'),making:n('snowmaking'),pre:state.pre,night:state.night,
-  ended:lifts&&feed.lifts.length>0&&feed.lifts.every(l=>l.status==='Open'&&l.end&&state.rows.some(r=>r.status==='Closed'&&r.l.name===l.name)),
+  beforeHours:state.beforeHours,ended:state.afterHours||lifts&&feed.lifts.length>0&&feed.lifts.every(l=>l.status==='Open'&&l.end&&state.rows.some(r=>r.status==='Closed'&&r.l.name===l.name)),
   runs:state.pre&&state.plannedRuns?state.plannedRuns:state.openRuns,rows:lifts?state.rows:[],complete:!!state.terrain?.counts}
 }
