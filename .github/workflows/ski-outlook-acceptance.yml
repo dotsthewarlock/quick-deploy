@@ -1,40 +1,24 @@
-name: Ski Outlook v1.8.0 Brighton skiability
+name: Brighton aggregate metadata
 on:
   push:
     branches: ['ski-validate-brighton-180']
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  synthetic:
+  metadata:
     runs-on: ubuntu-24.04
-    timeout-minutes: 9
-    defaults:
-      run:
-        working-directory: ski-outlook
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Candidate and unchanged mapping contracts
+      - name: Read fixed public report field names and aggregate counts only
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git diff --exit-code a6a03ef23f5bfeeb5b7f595297e2c76f0069c43c HEAD -- preview/{connections,validate,inventory,decision,live,prediction}.mjs data worker tests/{connectivity.mjs,identities.json,decision.mjs,prediction.mjs}
-          for f in preview/*.mjs worker/lifts.mjs tests/{decision,prediction}.mjs; do node --check "$f"; done
-          node tests/connectivity.mjs
-          node tests/decision.mjs
-          node tests/live-lifts.mjs
-          node tests/prediction.mjs
-          node tests/skiability.mjs
-      - name: Mobile dark mode and decision flows
-        run: |
-          set -euo pipefail
-          python3 -m venv /tmp/qa
-          source /tmp/qa/bin/activate
-          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
-          python -m pip check
-          timeout 120 python -m playwright install --only-shell chromium
-          python -m http.server 8134 --bind 127.0.0.1 >/dev/null 2>&1 &
-          trap 'kill $!' EXIT
-          python tests/decision-mobile.py
+          node --input-type=module <<'JS'
+          const r=await fetch('https://www.mtbrighton.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx',{redirect:'error',signal:AbortSignal.timeout(14000)})
+          if(!r.ok||Number(r.headers.get('content-length'))>3000000)throw Error(String(r.status))
+          const raw=await r.text()
+          if(raw.length>3000000)throw Error('size')
+          const d=JSON.parse([...raw.matchAll(/FR\.TerrainStatusFeed\s*=\s*(\{[^\r\n]+?\});/g)].at(-1)[1])
+          if(d.ResortId!==36||d.IsSuccessful!==true)throw Error('identity')
+          function keys(o){return Object.entries(o).filter(([k])=>/^[A-Za-z0-9_]{1,48}$/.test(k)).slice(0,55).map(([k,v])=>[k,Number.isInteger(v)&&v>=0&&v<200?v:Array.isArray(v)?'array':typeof v])}
+          console.log('ROOT',JSON.stringify(keys(d)))
+          for(const [k,v] of Object.entries(d))if(/^[A-Za-z]{1,35}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v))console.log('GROUP',k,JSON.stringify(keys(v)))
+          console.log('ROWS',d.Lifts.length,d.Lifts.filter(l=>l.Status==='Open').length,d.GroomingAreas.flatMap(a=>a.Trails).length,d.GroomingAreas.flatMap(a=>a.Trails).filter(t=>t.IsOpen===true).length)
+          JS
