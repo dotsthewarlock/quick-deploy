@@ -41,7 +41,8 @@ with sync_playwright() as p:
  page.clock.set_fixed_time(datetime.datetime.fromtimestamp(now/1000,datetime.timezone.utc))
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/*',route)
- if sys.argv[1:]==['brighton-only']:
+ if sys.argv[1:] and sys.argv[1:]!=['--brighton-only']:raise ValueError('Unknown smoke scope')
+ if sys.argv[1:]==['--brighton-only']:
   page.set_viewport_size(dict(width=360,height=780))
   for state,query in [('pilot','tab=lifts'),('stale','tab=weather&dates=2026-12-28')]:
    page.goto(base+'preview/?resort=brighton&levels=green,blue&'+query,wait_until='networkidle')
