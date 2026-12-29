@@ -79,7 +79,7 @@ export function operations(feed,state,now){
  const lifts=state.liftFresh&&current(feed.liftTime,now,2)
  const ctx=feed.context||{}
  const n=key=>Number.isInteger(ctx[key])?num(ctx[key],1000):null
- return {source:'resort',version:1,observedAt:feed.trailTime,lifts,
+ return {source:'resort',version:1,observedAt:feed.trailTime,lifts,nextLifts:state.nextLifts,
   groomed:n('groomed'),making:n('snowmaking'),pre:state.pre,night:state.night,
   ended:lifts&&feed.lifts.length>0&&feed.lifts.every(l=>l.status==='Open'&&l.end&&state.rows.some(r=>r.status==='Closed'&&r.l.name===l.name)),
   runs:state.pre&&state.plannedRuns?state.plannedRuns:state.openRuns,rows:lifts?state.rows:[],complete:!!state.terrain?.counts}

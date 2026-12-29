@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {project} from '../preview/prediction.mjs'
 import fs from 'node:fs'
 import {parse} from '../worker/lifts.mjs'
 import {model} from '../preview/live.mjs'
@@ -47,4 +48,33 @@ assert.equal(present(base,missing,1).mode,'Weather only')
 assert.equal(present(base,missing,0).score,null)
 assert.equal(present(base,assess({days:1,view:{scheduled:true,closed:true}}),1).score,null)
 assert.equal(present(base,{low:25,high:35,score:'25–35'},0).high,3)
+// Evening report: the live list is closed. Only tomorrow can infer from hours.
+const evening=Date.parse('2026-12-29T03:00Z')
+const after={...f,lifts:closed.lifts,totals:{...f.totals,lifts:closed.totals.lifts},
+ checked:evening,liftTime:evening,trailTime:evening}
+const night=model(d,after,evening)
+const forecast=operations(after,night,evening)
+assert.equal(night.rows.filter(r=>r.status==='Open').length,0)
+assert.equal(forecast.nextLifts.filter(x=>x.expected).length,3)
+assert.equal(suitability(forecast,['Blue']).available,0)
+const input={days:1,ops:forecast,chosen:['Blue'],snow:{base:40},hist:{hours:168,thaw:0,rain:0,totals:[0,0,0]}}
+const estimate=assess(input)
+assert.equal(estimate.mode,'Estimate')
+assert.equal(estimate.terrain.available,1)
+assert.equal(estimate.terrain.low,.75*estimate.terrain.runFit+.25*.55)
+assert.equal(assess({...input,days:2}).terrain.available,0)
+for(const start of [null,'22:00','bad']){
+ const x={...after,lifts:after.lifts.map(l=>l.id===3299?{...l,start}:l)}
+ const changed=assess({...input,ops:operations(x,model(d,x,evening),evening)})
+ assert.equal(changed.terrain.available,0)
+ assert(changed.terrain.low<estimate.terrain.low)
+}
+const target='2026-12-29'
+const restricted={...after,schedules:[{resort:'brighton',date:target,confirmed:true,checked:evening,operations:{status:'Closed'}}]}
+const view=project(d,restricted,night,target,1,null,null,evening)
+assert(assess({...input,view}).blocked)
+assert.equal(model(d,{...after,checked:evening-660000},evening).nextLifts,null)
+const midnight=Date.parse('2026-12-29T05:01Z')
+assert.equal(model(d,{...after,checked:midnight,liftTime:midnight-120000,trailTime:midnight-120000},midnight).nextLifts,null)
+console.log('PASS Brighton tomorrow hours, override, stale, rollover, selected 75/25, live isolation')
 console.log('PASS Brighton totals, conflicts, freshness, explicit vs inferred, live vs scheduled, fallback, closure, temperature isolation')

@@ -1,4 +1,4 @@
-import {recentSnow} from './evidence.mjs?v=180'
+import {recentSnow} from './evidence.mjs?v=180r2'
 import {influence} from './prediction.mjs?v=176'
 
 // Pilot parameters. Relative indices, not physical snow-depth or probability estimates.
@@ -41,7 +41,7 @@ export function quality({snow,hist,ops,metrics,days},config=weights){
 }
 
 const distinct=xs=>new Set(xs.map(t=>t.name.trim().toLowerCase())).size
-export function suitability(ops,chosen,plan){
+export function suitability(ops,chosen,plan,tomorrow=false){
  const grouped=plan?.counts
  if(!grouped&&!ops)return null
  const scheduled=grouped?plan.scheduled===true:ops?.pre===true
@@ -59,7 +59,11 @@ export function suitability(ops,chosen,plan){
  const fraction=total?cap(n/total):null
  const runFit=total?trails+.2*(1-trails)*fraction:trails
  const relevant=new Map()
- if(grouped){
+ if(tomorrow&&!grouped){
+  for(const r of ops?.nextLifts||[]){
+   if(r.routes.some(t=>chosen.includes(t.level)))relevant.set(r.l.id,{status:r.expected?'Expected':'Off',type:r.l.type})
+  }
+ }else if(grouped){
   for(const c of groups)for(const [id,status] of c.lifts||[])relevant.set(id,{status,type:ops?.rows?.find(r=>r.l.id===id)?.l.type})
  }else{
   for(const r of ops.rows){
@@ -68,7 +72,7 @@ export function suitability(ops,chosen,plan){
    if(edges?.some(t=>chosen.includes(t.level)))relevant.set(r.l.id,{status:r.status,type:r.l.type})
   }
  }
- const available=[...relevant.values()].filter(l=>l.status===(scheduled?'Scheduled':'Open'))
+ const available=[...relevant.values()].filter(l=>l.status===(tomorrow&&!grouped?'Expected':scheduled?'Scheduled':'Open'))
  const capacity=sum(available.map(l=>['tow','carpet'].includes(l.type)&&!chosen.includes('Green')?.25:.55))
  const liftFit=relevant.size?cap(capacity):null
  // Unknown lift mapping yields an interval for the 25% share, never a veto.
@@ -87,12 +91,12 @@ export function assess(input,config=weights){
  if(days<0||days>14)return missing('Outside skiability window')
  if(view?.scheduled&&!view.counts)return missing(view.notice||'Incomplete schedule')
  const exact=(scheduled||!days)&&!!view?.counts
- const terrain=suitability(ops,chosen,exact?view:null)
+ const terrain=suitability(ops,chosen,exact?view:null,days===1&&!scheduled)
  if(!terrain||terrain.empty){
   if(terrain?.empty&&exact)return blocked('No selected runs '+(scheduled?'scheduled':'open'))
   return missing(terrain?.empty?'No matching runs confirmed':'Current terrain unavailable')
  }
- if(days&&!scheduled&&(ops?.pre||ops?.night))return missing('No comparable daytime report')
+ if(days&&!scheduled&&!(days===1&&ops?.nextLifts)&&(ops?.pre||ops?.night))return missing('No comparable daytime report')
  const q=quality(input,config)
  if(q.used<.64||q.parts.surface==null)return missing('Limited snow evidence')
  const share=scheduled?1:influence(days)
@@ -105,7 +109,7 @@ export function assess(input,config=weights){
  const confidence=low?'Low':high?'High':'Medium'
  const labels=terrain.groups.map(c=>c.n+' '+(c.k==='DoubleBlack'?'double black':c.k.toLowerCase())).join(' · ')
  const reasons=[view?.notice,scheduled?'Scheduled':days?'Estimated · '+Math.round(share*100)+'% terrain influence':'Reported',
-  labels,partial?'limited coverage':null,terrain.liftFit==null?'lift fit unknown':null,
+  labels,days===1&&!scheduled&&ops?.nextLifts&&terrain.liftFit!=null?terrain.available+(terrain.available===1?' matching lift expected':' matching lifts expected'):null,partial?'limited coverage':null,terrain.liftFit==null?'lift fit unknown':null,
   !days&&snow?.surface,days<=3&&snow?.base!=null?snow.base+' cm base':null,
   hist?.refreeze?'refreeze risk':hist?.thaw>=48?'sustained thaw':null,q.conflict?(snow?.conflict?'inconsistent snow totals':'model and snow report differ'):null,
   !snow?'snow report unavailable':null,

@@ -1,10 +1,10 @@
-import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180r1'
-import {assess,present} from './skiability.mjs?v=180r1'
+import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=180r2'
+import {assess,present} from './skiability.mjs?v=180r2'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=180r1';
+import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=180r2';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
 const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
@@ -267,7 +267,15 @@ function paint(){
  if(enabled){
   const flag=q.confidence==='Insufficient'?'Limited evidence':q.confidence+' confidence'
   $('basis').textContent=flag+' · '+q.reason
-  if(future)$('overview').textContent=fmt(day)+(operating?' · Operations below are for today':'')
+  if(future){
+   let headline=fmt(day)
+   if(day===add(current,1)&&!view?.scheduled){
+    const next=ops?.nextLifts
+    const names=next?.filter(r=>r.expected).map(r=>r.l.shortName)
+    headline=next?'Expected tomorrow · '+(names.join(', ')||'No lifts')+' · '+(next.length-names.length)+' presumed off':'Tomorrow · Lift outlook unknown'
+   }
+   $('overview').textContent=headline+(operating?' · Operations below are for today':'')
+  }
  }
  $('conditions').textContent=tab==='weather'?conditions(feed,state):''
  $('head').innerHTML='';$('notice').innerHTML=''

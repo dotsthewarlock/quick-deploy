@@ -44,7 +44,7 @@ with sync_playwright() as p:
  if sys.argv[1:] and sys.argv[1:]!=['--brighton-only']:raise ValueError('Unknown smoke scope')
  if sys.argv[1:]==['--brighton-only']:
   page.set_viewport_size(dict(width=360,height=780))
-  for state,query in [('pilot','tab=lifts'),('stale','tab=weather&dates=2026-12-28')]:
+  for state,query in [('pilot','tab=lifts'),('pilot-tomorrow','tab=lifts&dates=2026-12-28')]:
    page.goto(base+'preview/?resort=brighton&levels=green,blue&'+query,wait_until='networkidle')
    stats=page.locator('#stats').inner_text()
    print('Brighton',state,stats.replace('\\n',' '),page.locator('#overview').inner_text())
@@ -56,7 +56,9 @@ with sync_playwright() as p:
     assert 'Chair 2' in page.locator('#pick').inner_text()
     assert 'Skiability' in stats
    else:
-    assert 'Weather only' in stats and 'Skiability unavailable' in page.locator('#basis').inner_text()
+    overview=page.locator('#overview').inner_text()
+    assert 'Expected tomorrow' in overview and 'Chair 2' in overview and 'Operations below are for today' in overview,overview
+    assert 'Estimate' in stats and 'matching lift expected' in page.locator('#basis').inner_text(),page.locator('#basis').inner_text()
   b.close()
   sys.exit(0)
  state='fresh'

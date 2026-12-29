@@ -106,6 +106,11 @@ export function model(data,feed,now=Date.now()){
  });
  const brighton=data.resort==='brighton'
  const health=brighton?reconcile(feed,validation,rows,liftFresh&&trailFresh&&fresh(feed.checked,now,10)&&fresh(feed.liftTime,now,120)&&fresh(feed.trailTime,now,120)):null
+ // Keep the next-session inference separate from live statuses and trail counts.
+ const nextLifts=health==='Reconciled'?rows.filter(r=>r.l.role!=='transport').map(r=>({
+  l:r.l,expected:!!r.hours&&r.status!=='Scenic Only',
+  routes:plannedOut(links.get(r.l.id))
+ })):null
  const presumed=rows.filter(r=>r.presumedOff).length
  const n=status=>rows.filter(r=>r.status===status).length;
  const parts=[];
@@ -155,7 +160,7 @@ export function model(data,feed,now=Date.now()){
    })};
   }
  }
- return {terrain,pre,...(brighton?{health,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
+ return {terrain,pre,...(brighton?{health,nextLifts,plannedRuns:pre?records.filter(t=>t&&!t.partial&&!t.restricted&&['Open','Scheduled'].includes(t.status)):[]}:{}),openRuns: [...trails.values()].filter(openTrail),rows,liftFresh,trailFresh,valid,night,excluded,note:parts.join(' · ')};
 }
 
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
