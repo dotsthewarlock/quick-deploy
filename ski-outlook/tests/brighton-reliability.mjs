@@ -4,7 +4,7 @@ import {remember} from '../preview/session.mjs'
 import fs from 'node:fs'
 import {parse} from '../worker/lifts.mjs'
 import {priority} from '../preview/decision.mjs'
-import {model,filtersFor,byService} from '../preview/live.mjs'
+import {model,filtersFor,byService,summaryLevels} from '../preview/live.mjs'
 import {operations} from '../preview/evidence.mjs'
 import {assess} from '../preview/skiability.mjs'
 const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url)))
@@ -99,9 +99,10 @@ const replay={...overnight,checked:stamp,liftTime:stamp,trailTime:stamp}
 const report=model(d,replay,stamp)
 const scenario={...dawn,ops:operations(replay,report,stamp),snow:{...dawn.snow,surface:'wet snow'},
  hist:{...dawn.hist,refreeze:true,hours:150},metrics:{visibilityCount:1,points:{wind:-6.25,cold:0,fog:0}}}
-// Focused Brighton selector checks. The v1.9.0 scoring matrix is unchanged in scope.
+// Focused Brighton selector checks. Keep the mobile and fixture checks focused on service classification.
 assert.deepEqual(filtersFor('brighton'),['Carpet','Green','Blue','Black','DoubleBlack'])
 assert(!filtersFor('vail').includes('Carpet'))
+assert.deepEqual(summaryLevels(new Set(['Carpet','Green','Blue'])),['Carpet','Green','Blue'])
 const select=(chosen,nextLifts=scenario.ops.nextLifts)=>assess({...scenario,chosen,ops:{...scenario.ops,nextLifts}})
 const carpet=scenario.ops.nextLifts.find(r=>r.l.id==='carpet-10')
 const chair=scenario.ops.nextLifts.find(r=>r.l.id==='chair-2')

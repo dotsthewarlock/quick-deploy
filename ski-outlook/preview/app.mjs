@@ -310,7 +310,7 @@ function paint(){
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
  const retain=reportPal(id)&&feed?.resort===id
  const stamp=(!live&&!retain)?'Report unavailable':feed.retrievedOnly?'Map checked '+local(feed.checked):feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh,retain):[reportTime('Lifts',feed.liftTime,state.liftFresh,retain),reportTime('Trails',feed.trailTime,state.trailFresh,retain)].filter(Boolean).join(' · ')
- $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+((live||retain)&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labelFor(t)+'</b>').join(' / ')+'</span>':'')
+ $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+((live||retain)&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>summaryLevels(chosen).length?'<span>'+summaryLevels(chosen).filter(t=>t!=='Carpet').map(t=>'<b class="c'+t+'">'+labelFor(t)+'</b>').join(' / ')+'</span>':'')
  if(tab==='lifts')liftList(state,feed)
  else trailList(state)
 }

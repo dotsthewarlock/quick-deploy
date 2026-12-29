@@ -5,7 +5,10 @@ import {validate} from './validate.mjs?v=174';
 export const levels=['Green','Blue','Black','DoubleBlack'];
 const brightonLevels=['Carpet',...levels]
 export const filtersFor=id=>id==='brighton'?brightonLevels:levels
-export const summaryLevels=selected=>brightonLevels.filter(k=>selected.has(k)).slice(-2)
+export function summaryLevels(selected){
+ const grades=levels.filter(k=>selected.has(k)).slice(-2)
+ return selected.has('Carpet')?['Carpet',...grades]:grades
+}
 
 // A filter is not a new official grade. Keep the provider record immutable.
 export function byService(t,l){
