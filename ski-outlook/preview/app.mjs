@@ -1,17 +1,17 @@
 import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=190'
-import {assess} from './skiability.mjs?v=190'
-import {remember} from './session.mjs?v=190'
+import {assess} from './skiability.mjs?v=191'
+import {remember} from './session.mjs?v=191'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions,datedPlan} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
 import {priority} from './decision.mjs?v=175'
-import {model,levels,summaryLevels,tripTerrain} from './live.mjs?v=190';
+import {model,levels,filtersFor,summaryLevels,tripTerrain} from './live.mjs?v=191';
 const api='https://ski-outlook-lifts-preview.dotsthewarlock.workers.dev/';
 const $=id=>document.getElementById(id),url=new URL(location.href);
-const labels=['Green','Blue','Black','Double'],types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
+const labelFor=k=>k==='DoubleBlack'?'Double':k,types={chair:'Chairlift',express:'Express',gondola:'Gondola',tow:'Rope tow',carpet:'Carpet'};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
-const dot=t=>'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
+const dot=t=>t==='Carpet'?icon('carpet'):'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
 import {RES,validDate,localDay,daynum,update,outlook,sessionWeather} from './engine.mjs?v=190'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
@@ -28,9 +28,9 @@ const span=(a,b)=>validDate(a)&&validDate(b)&&b>=a&&daynum(b)-daynum(a)<=60?Arra
 const period=a=>fmt(a[0])+(a.length>1?' – '+fmt(a.at(-1)):'')
 const tabs=['lifts','trails','weather']
 const defaultTab=()=>day!==today()||dates.length>1?'weather':'lifts'
-function readLevels(raw){
- const selected=levels.filter(t=>String(raw).toLowerCase().replaceAll('-','').split(',').includes(t.toLowerCase()))
- return new Set(selected.length?selected:levels)
+function readLevels(raw,resort=id){
+ const selected=filtersFor(resort).filter(t=>String(raw).toLowerCase().replaceAll('-','').split(',').includes(t.toLowerCase()))
+ return new Set(selected.length?selected:String(raw).toLowerCase().includes('carpet')?['Green','Blue']:levels)
 }
 let chosen=readLevels(params.get('levels')??prefs.levels??'green,blue')
 let dates=clean((params.get('dates')||'').split(','))
@@ -76,6 +76,7 @@ $('resort').onclick=()=>{
   $('options').innerHTML=ids.map(k=>'<button class="pick" data-key="'+k+'">'+(k===id?'✓ ':'')+name(k)+'<small>'+(k===id?'Selected':'')+'</small></button>').join('')||'<p>No resorts found</p>'
   for(const b of $('options').children)if(b.dataset.key)b.onclick=()=>{
    id=b.dataset.key
+   chosen=readLevels(code())
    if(rolling)day=(dates=[today()])[0]
 
    sheet.close();activate()
@@ -123,20 +124,20 @@ function edit(t,a=dates){
  if(t)$('remove').onclick=()=>{if(confirm('Delete this saved trip?')&&put(savedKey,rest()))trips()}
  $('save').onclick=()=>{
   const d=formDates(a);if(!d.length)return
-  const x={key:t?.key||crypto.randomUUID(),label:$('label').value.trim()||name($('place').value),id:$('place').value,dates:d,levels:t?.levels||code(),lesson:t?t.lesson:lesson}
+  const x={key:t?.key||crypto.randomUUID(),label:$('label').value.trim()||name($('place').value),id:$('place').value,dates:d,levels:[...readLevels(t?.levels||code(),$('place').value)].join(',').toLowerCase(),lesson:t?t.lesson:lesson}
   if(!put(savedKey,[x,...rest()])){$('error').textContent='Device storage unavailable';return}
   openTrip(x)
  }
 }
 function openTrip(t){
  id=t.id;lesson=t.lesson||null
- if(t.levels)chosen=readLevels(t.levels)
+ chosen=readLevels(t.levels||code())
  chooseDays(t.dates)
 }
 function trips(){
  const all=[...records(),...planner()]
  const link=new URL('../',location.href)
- const canTransfer=!RES[id].report&&dates.length<=60
+ const canTransfer=!chosen.has('Carpet')&&!RES[id].report&&dates.length<=60
  if(canTransfer){
   link.searchParams.set('resort',id);link.searchParams.set('dates',dates.slice(0,60).join(','));link.searchParams.set('levels',code())
   if(lesson)link.searchParams.set('lesson',lesson.start+'-'+lesson.end)
@@ -174,7 +175,7 @@ function liftList(state,feed){
  $('head').innerHTML=cols.map(([k])=>'<span>'+k+'</span>').join('')
  const expanded=new Set([...document.querySelectorAll('#list details[open]')].map(d=>d.id))
  function list(dir,label){
-  const names=levels.filter(t=>chosen.has(t)).flatMap(t=>dir.open.filter(x=>x.level===t)).map(t=>'<span class="c'+t.level+'">'+esc(t.name)+'</span>');
+  const names=filtersFor(id).filter(t=>chosen.has(t)).flatMap(t=>dir.open.filter(x=>x.level===t)).map(t=>'<span class="c'+t.level+'">'+esc(t.name)+'</span>');
   return !names.length?'':'<div class="group"><b>'+label+'</b> '+(names.join(' · ')||'')+'</div>';
  }
  const areas=new Map();
@@ -220,9 +221,9 @@ function liftList(state,feed){
  for(const id of expanded)if($(id))$(id).open=true;
 }
 function trailList(state){
- const items=levels.filter(k=>chosen.has(k)).map(k=>{
+ const items=filtersFor(id).filter(k=>chosen.has(k)).map(k=>{
   const rows=state.openRuns.filter(t=>t.level===k).sort((a,b)=>a.name.localeCompare(b.name))
-  return rows.length?'<h2>'+dot(k)+' '+labels[levels.indexOf(k)]+'<span>'+rows.length+'</span></h2>'+rows.map(t=>'<div class="stat">'+esc(t.name)+(t.advancedBlue?'<small>Advanced blue</small>':t.area?'<small>'+esc(t.area)+'</small>':'')+'</div>').join(''):''
+  return rows.length?'<h2>'+dot(k)+' '+labelFor(k)+'<span>'+rows.length+'</span></h2>'+rows.map(t=>'<div class="stat">'+esc(t.name)+(t.advancedBlue?'<small>Advanced blue</small>':t.area?'<small>'+esc(t.area)+'</small>':'')+'</div>').join(''):''
  }).join('')
  $('list').innerHTML=items||(state.pre?'<p>Before opening · No live runs confirmed.</p>':'<p>No open runs confirmed for these levels.</p>')
 }
@@ -232,10 +233,10 @@ function paint(){
  const at=Date.now(),enabled=id===pilot.id
  const feed=enabled&&raw?{...raw,liftTime:freshAt(raw.liftTime,at,2)?raw.liftTime:null,
   trailTime:freshAt(raw.trailTime,at,2)?raw.trailTime:null}:raw
- const state=data?model(data,feed,at):null,live=state?.valid
+ const state=data?model(data,feed,at,chosen):null,live=state?.valid
  const future=day!==today(),operating=tab!=='weather'
  const current=today()
- const terrainFor=d=>project(data,feed,state,d,daynum(d)-daynum(current),tripTerrain(data,feed,state,d,current,at),lesson,at)
+ const terrainFor=d=>project(data,feed,state,d,daynum(d)-daynum(current),tripTerrain(data,feed,state,d,current,at,chosen),lesson,at)
  const snow=enabled?snowReport(entry?.report,id,at):null
  const ops=enabled?operations(feed,state,at):null
  let recent=null
@@ -282,8 +283,8 @@ function paint(){
    let headline=fmt(day)
    if(day===add(current,1)&&!view?.scheduled){
     const next=ops?.nextLifts
-    const names=next?.filter(r=>r.expected).map(r=>r.l.shortName)
-    headline=next?'Expected tomorrow · '+(names.join(', ')||'No lifts')+' · '+(next.length-names.length)+' closed':'Tomorrow · Lift outlook unavailable'
+    const names=next?.filter(r=>r.expected&&r.possible.some(t=>chosen.has(t.level))).map(r=>r.l.shortName)
+    headline=next?'Expected tomorrow · '+(names.join(', ')||'No matching lifts verified'):'Tomorrow · Lift outlook unavailable'
    }
    $('overview').textContent=headline+(operating?' · Operations below are for today':'')
   }
@@ -309,7 +310,7 @@ function paint(){
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}
  const retain=reportPal(id)&&feed?.resort===id
  const stamp=(!live&&!retain)?'Report unavailable':feed.retrievedOnly?'Map checked '+local(feed.checked):feed.liftTime===feed.trailTime?reportTime('Report',feed.liftTime,state.liftFresh,retain):[reportTime('Lifts',feed.liftTime,state.liftFresh,retain),reportTime('Trails',feed.trailTime,state.trailFresh,retain)].filter(Boolean).join(' · ')
- $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+((live||retain)&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labels[levels.indexOf(t)]+'</b>').join(' / ')+'</span>':'')
+ $('notice').innerHTML='<span>Today · '+(stamp||'No current report')+((live||retain)&&stamp?' '+({Denver:'MT',Vancouver:'PT'}[RES[id].tz.split('/')[1]]||'ET'):'')+'</span>'+(tab==='lifts'&&chosen.size>2?'<span>'+summaryLevels(chosen).map(t=>'<b class="c'+t+'">'+labelFor(t)+'</b>').join(' / ')+'</span>':'')
  if(tab==='lifts')liftList(state,feed)
  else trailList(state)
 }
@@ -319,11 +320,13 @@ function frame(){
  $('date').textContent=dates.length>1?period(dates):day===today()?'Today':day===add(today(),1)?'Tomorrow':fmt(day)
  $('report').href=RES[id].report||cache.get(id)?.data?.sources.report||'../lifts/?resort='+id
  $('filters').hidden=false
- $('filters').innerHTML=levels.map((l,i)=>'<button aria-pressed="'+chosen.has(l)+'">'+dot(l).replace('role="img"','aria-hidden="true"')+labels[i]+'</button>').join('')
+ const options=filtersFor(id)
+ $('filters').classList.toggle('with-carpet',id===pilot.id)
+ $('filters').innerHTML=options.map(l=>'<button aria-pressed="'+chosen.has(l)+'">'+dot(l).replace('role="img"','aria-hidden="true"')+labelFor(l)+'</button>').join('')
  ;[...$('filters').children].forEach((b,i)=>b.onclick=()=>{
-  const t=levels[i]
+  const t=options[i]
   if(chosen.has(t))chosen.delete(t);else chosen.add(t)
-  if(!chosen.size)levels.forEach(x=>chosen.add(x))
+  if(!chosen.size)(id===pilot.id?['Green','Blue']:levels).forEach(x=>chosen.add(x))
   frame();$('filters').children[i].focus({preventScroll:true})
  })
  $('days').innerHTML=dates.length>1?dates.map(d=>'<button aria-pressed="'+(day===d)+'">'+fmt(d)+'<b></b></button>').join(''):''

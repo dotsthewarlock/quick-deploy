@@ -1,4 +1,4 @@
-import {session} from './session.mjs?v=190'
+import {session} from './session.mjs?v=191'
 import {recentSnow} from './evidence.mjs?v=190'
 
 // Pilot parameters. Relative indices, not physical snow-depth or probability estimates.

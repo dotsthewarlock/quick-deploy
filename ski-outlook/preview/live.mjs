@@ -3,7 +3,31 @@ import {datedPlan} from './prediction.mjs?v=176';
 import {hasHours,plannedOut,scheduleFit} from './decision.mjs?v=175';
 import {validate} from './validate.mjs?v=174';
 export const levels=['Green','Blue','Black','DoubleBlack'];
-export const summaryLevels=selected=>levels.filter(k=>selected.has(k)).slice(-2);
+const brightonLevels=['Carpet',...levels]
+export const filtersFor=id=>id==='brighton'?brightonLevels:levels
+export const summaryLevels=selected=>brightonLevels.filter(k=>selected.has(k)).slice(-2)
+
+// A filter is not a new official grade. Keep the provider record immutable.
+export function byService(t,l){
+ const grade=t.grade??(t.level==='Carpet'?'Green':t.level)
+ if(grade!=='Green')return t
+ return {...t,grade,level:l.type==='carpet'?'Carpet':'Green'}
+}
+function classified(data,feed,chosen){
+ if(data.resort!=='brighton'||!Array.isArray(feed?.trails))return feed
+ const carpet=new Set(),other=new Set()
+ for(const l of data.lifts){
+  const out=registry.brighton.lifts[l.id]?.out
+  if(out?.state!=='verified')continue
+  for(const e of out.edges)if(e.state==='verified'&&e.evidence&&e.kind==='direct'){
+   const name=Array.isArray(e.trail)?e.trail[1]:e.trail
+   ;(l.type==='carpet'?carpet:other).add(name)
+  }
+ }
+ // A shared trail appears once in the trail list. Lift rows retain their own type.
+ return {...feed,trails:feed.trails.map(t=>carpet.has(t.name)&&(!other.has(t.name)||
+  chosen?.has('Carpet')&&!chosen.has('Green'))?byService(t,{type:'carpet'}):t)}
+}
 const fresh=(time,now,minutes)=>Number.isFinite(time)&&time<=now+60000&&time>=now-minutes*60000;
 
 // Match the published counters against explicit records before using absence.
@@ -33,7 +57,10 @@ function reconcile(feed,validation,rows,freshReports){
 }
 
 // Only explicit open records qualify. No stale, inferred or unmapped connections.
-export function model(data,feed,now=Date.now()){
+export function model(data,feed,now=Date.now(),chosen){
+ const levels=filtersFor(data.resort)
+ feed=classified(data,feed,chosen)
+ const route=(t,l)=>data.resort==='brighton'?byService(t,l):t
  const validation=validate(data,feed);
  const {links,trails:resolved,lifts:publicLifts}=validation;
  const timeZone=data.tz||'America/Toronto';
@@ -103,11 +130,11 @@ export function model(data,feed,now=Date.now()){
    if(status==='Open')for(const {record,via} of records){
     if(!available(record)||(via&&!available(via))||seen.has(record.name))continue;
     seen.add(record.name);
-    open.push({name:record.name,level:record.level});
+    open.push(route({name:record.name,level:record.level,grade:record.grade},l));
    }
    return {open,count:level=>open.filter(t=>t.level===level).length||null};
   }
-  const planned=status==='Scheduled'&&hours&&clock<live.start&&trailFresh&&!feed.retrievedOnly?plannedOut(link):[];
+  const planned=status==='Scheduled'&&hours&&clock<live.start&&trailFresh&&!feed.retrievedOnly?plannedOut(link).map(t=>route(t,l)):[];
   return {l,status,wait,hours,planned,incoming:direction(link.in),outgoing:direction(link.out)};
  });
  const brighton=data.resort==='brighton'
@@ -130,11 +157,11 @@ export function model(data,feed,now=Date.now()){
    const mapped=Object.values(data.trails||{}).find(t=>t.name===name)
    if(eligible(mapped))routes.push({name,level:mapped.level,physical:true})
   }
-  return routes
+  return routes.map(t=>byService(t,l))
  }
  const nextLifts=health==='Reconciled'?rows.filter(r=>r.l.role!=='transport').map(r=>({
   l:r.l,expected:!!r.hours&&r.status!=='Scenic Only',
-  routes:plannedOut(links.get(r.l.id)),
+  routes:plannedOut(links.get(r.l.id)).map(t=>byService(t,r.l)),
   possible:potential(r.l),hours:r.hours,status:r.status
  })):null
 
@@ -192,7 +219,7 @@ export function model(data,feed,now=Date.now()){
 const trailMinimum={stowe:130,tremblant:115,brighton:26,boyne:65,highlands:55,okemo:130,vail:277,breckenridge:226,deervalley:234,whistler:299};
 
 // Exact plans only. Estimates are computed separately from live counts.
-export function tripTerrain(data,feed,state,date,today,now=Date.now()){
+export function tripTerrain(data,feed,state,date,today,now=Date.now(),chosen){
  if(date===today){
   if(data?.resort==='brighton'&&datedPlan(data,feed,date,now)?.operations?.status==='Closed')
    return {closed:true,scheduled:true,notice:'Confirmed mountain closure'}
@@ -205,5 +232,5 @@ export function tripTerrain(data,feed,state,date,today,now=Date.now()){
     !p.trails.every(t=>t&&typeof t.name==='string'&&['Scheduled','Closed'].includes(t.status)))return null
  const total=p.totals?.trails?.total
  const minimum=data.resort==='brighton'&&Number.isInteger(total)&&total>0?total:trailMinimum[data.resort]
- return scheduleFit(data,validate(data,p),levels,minimum,date)
+ return scheduleFit(data,validate(data,classified(data,p,chosen)),filtersFor(data.resort),minimum,date)
 }

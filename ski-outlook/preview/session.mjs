@@ -33,12 +33,16 @@ export function session({ops,days,view,recent,chosen,lesson,plan}){
  const runs=new Map(),lifts=new Map()
  const selected=t=>chosen.includes(t.level)&&!excluded.has(key(t))&&!t.partial&&!t.restricted
  function addRun(t,weight){
-  if(selected(t)&&(runs.get(key(t))?.weight??0)<weight)runs.set(key(t),{...t,weight})
+  const prior=runs.get(key(t))
+  if(selected(t)&&(!prior||prior.weight<weight||prior.weight===weight&&prior.level==='Carpet'&&t.level==='Green'))
+   runs.set(key(t),{...t,weight})
  }
  function addLift(id,level,weight){
   const l=rows.find(r=>r.l.id===id)?.l
   if(l&&off.has(key(l)))return
-  const unit=['tow','carpet'].includes(l?.type)&&level!=='Green'?.25:.55
+  if(l?.type==='carpet'&&!chosen.includes('Carpet'))return
+  if(l?.type!=='carpet'&&level==='Carpet'&&!chosen.includes('Green'))return
+  const unit=l?.type==='tow'&&level!=='Green'?.25:.55
   if((lifts.get(id)?.capacity??0)<unit*weight)lifts.set(id,{capacity:unit*weight,name:l?.shortName||id})
  }
  const groups=exact||live&&view?.counts

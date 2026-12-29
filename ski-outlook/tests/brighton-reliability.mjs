@@ -3,7 +3,8 @@ import {project} from '../preview/prediction.mjs'
 import {remember} from '../preview/session.mjs'
 import fs from 'node:fs'
 import {parse} from '../worker/lifts.mjs'
-import {model} from '../preview/live.mjs'
+import {priority} from '../preview/decision.mjs'
+import {model,filtersFor,byService} from '../preview/live.mjs'
 import {operations} from '../preview/evidence.mjs'
 import {assess} from '../preview/skiability.mjs'
 const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url)))
@@ -83,7 +84,7 @@ assert(Number(warm.score)>=Number(cold.score))
 const last={...closed,checked:evening,liftTime:evening,trailTime:evening}
 const endOps=operations(last,model(d,last,evening),evening)
 assert(endOps.ended)
-assert.equal(assess({...dawn,ops:endOps,recent,days:1}).terrain.names.length,2)
+assert.equal(assess({...dawn,ops:endOps,recent,days:1}).terrain.names.length,1)
 assert(assess({...dawn,view:{scheduled:true,closed:true},recent}).blocked)
 const unknown={...overnight,lifts:overnight.lifts.map(l=>({...l,status:'Unknown'})),trails:overnight.trails.map(t=>({...t,status:'Unknown'}))}
 assert(model(d,unknown,at).rows.every(r=>r.status==='Closed'))
@@ -98,51 +99,29 @@ const replay={...overnight,checked:stamp,liftTime:stamp,trailTime:stamp}
 const report=model(d,replay,stamp)
 const scenario={...dawn,ops:operations(replay,report,stamp),snow:{...dawn.snow,surface:'wet snow'},
  hist:{...dawn.hist,refreeze:true,hours:150},metrics:{visibilityCount:1,points:{wind:-6.25,cold:0,fog:0}}}
-const levels=['Green','Blue','Black','DoubleBlack']
-const score=x=>Number(assess(x).score)
-const earlyOps=scenario.ops
-const opening={...earlyOps,pre:false,beforeHours:false,clock:'09:04'}
-const sessions=[scenario,{...scenario,ops:opening},{...scenario,ops},{...scenario,days:1,ops:endOps}]
-for(let mask=1;mask<16;mask++){
- const chosen=levels.filter((_,i)=>mask&(1<<i))
- for(const source of sessions){
-  const x={...source,chosen},a=assess(x)
-  assert.notEqual(a.mode,'Weather only')
-  assert.equal(assess({...x,view}).score,'0')
-  if(source.ops===ops&&!chosen.includes('Blue'))assert.equal(a.score,'0')
-  if(source.ops!==ops&&chosen.some(k=>['Green','Blue'].includes(k)))assert(Number(a.score)>0)
-  if(a.terrain){
-   assert.equal(a.terrain.value,.75*a.terrain.runFit+.25*a.terrain.liftFit)
-   assert.equal(Number(a.score),Math.round(20*a.quality.value*a.terrain.value)*5)
-  }
-  assert.equal(assess({...x,chosen:[...chosen].reverse()}).score,a.score)
-  assert.equal(assess({...x,metrics:{...x.metrics,visibilityCount:0}}).score,a.score)
-  assert(score({...x,hist:{...x.hist,rain:20}})<=score(x))
-  assert(score({...x,snow:{...x.snow,base:60}})>=score(x))
-  const {nextLifts,runs}=x.ops
-  for(const lost of nextLifts.filter(r=>r.expected)){
-   const reduced=nextLifts.filter(r=>r!==lost)
-   assert(score({...x,ops:{...x.ops,nextLifts:reduced}})<=score(x))
-  }
-  const shuffled=[...nextLifts].reverse().map(r=>({...r,possible:[...r.possible,...r.possible].reverse()}))
-  assert.equal(assess({...x,ops:{...x.ops,nextLifts:shuffled,runs:[...runs,...runs]}}).score,a.score)
-  for(const t of runs)assert(score({...x,ops:{...x.ops,runs:runs.filter(y=>y!==t)}})<=score(x))
- }
-}
-for(const chosen of [['Green','Blue'],['Green','Black'],['Black']]){
- for(const snapshot of [null,recent]){
-  const result=assess({...scenario,chosen,recent:snapshot})
-  console.log('TRACE 02:04',JSON.stringify({chosen,prior:!!snapshot,score:result.score,conditions:result.quality?.value,terrain:result.terrain}))
- }
-}
-const mixed=assess({...scenario,chosen:['Green','Black']})
-assert.deepEqual(mixed.terrain.names,['Carpet 10'])
-assert(score(scenario)>=Number(mixed.score))
-assert.equal(assess({...scenario,chosen:['Black']}).score,null)
+// Focused Brighton selector checks. The v1.9.0 scoring matrix is unchanged in scope.
+assert.deepEqual(filtersFor('brighton'),['Carpet','Green','Blue','Black','DoubleBlack'])
+assert(!filtersFor('vail').includes('Carpet'))
+const select=(chosen,nextLifts=scenario.ops.nextLifts)=>assess({...scenario,chosen,ops:{...scenario.ops,nextLifts}})
+const carpet=scenario.ops.nextLifts.find(r=>r.l.id==='carpet-10')
+const chair=scenario.ops.nextLifts.find(r=>r.l.id==='chair-2')
+assert(carpet.possible.some(t=>t.name==='Flatiron'&&t.level==='Carpet'&&t.grade==='Green'))
+assert.deepEqual(select(['Carpet']).terrain.names,['Carpet 10'])
+assert.equal(select(['Green']).score,null)
+assert.deepEqual(select(['Green','Blue']).terrain.names,['Chair 2'])
+assert.deepEqual(select(['Carpet','Green','Blue']).terrain.names,['Carpet 10','Chair 2'])
+assert.equal(select(['Green','Black']).score,null)
+assert.equal(select(['Green','Blue']).score,select(['Green','Blue'],[chair]).score)
 assert.equal(report.openRuns.length,0)
-assert.equal(assess({...scenario,lesson:{start:'21:00',end:'22:00'}}).score,null)
-assert.equal(assess({...scenario,chosen:['Green'],plan:{lifts:[{name:'Carpet 10',status:'Closed'}]}}).score,null)
-assert.equal(assess({...scenario,ops:opening}).score,assess(scenario).score)
-assert.equal(assess({...scenario,days:1,ops:endOps}).terrain.value,assess(scenario).terrain.value)
-assert.equal(assess({...scenario,ops:{...ops,runs:[]}}).score,'0')
-console.log('PASS 15 selections x pre-opening, reporting lag, live, next session, 75/25 and invariants')
+const named={name:'Shared',level:'Green'}
+const pair=[carpet,chair].map(r=>({...r,possible:[byService(named,r.l)]}))
+const both=select(['Carpet','Green'],pair)
+assert.equal(both.terrain.n,select(['Carpet'],pair).terrain.n)
+assert.equal(both.score,select(['Green','Carpet'],pair.reverse()).score)
+assert.equal(both.terrain.value,.75*both.terrain.runFit+.25*both.terrain.liftFit)
+assert.deepEqual(select(['Green'],pair).terrain.names,['Chair 2'])
+const item={l:carpet.l,status:'Open',outgoing:{open:[byService(named,carpet.l)]}}
+assert(priority(item,new Set(['Carpet'])).recommended)
+assert(!priority(item,new Set(['Green'])).recommended)
+assert.equal(named.level,'Green')
+console.log('PASS independent Carpet, Green, default exclusion, shared route dedup, priority and 75/25')

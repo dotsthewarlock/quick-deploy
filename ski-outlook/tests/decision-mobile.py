@@ -69,16 +69,28 @@ with sync_playwright() as p:
     def toggle(level):
      page.locator('#filters button').filter(has_text=level).first.click()
      return page.locator('#stats strong').inner_text()
-    toggle('Black')
-    mixed=toggle('Blue')
-    assert mixed.isdigit() and int(mixed)<=int(stats.splitlines()[0]),mixed
-    assert 'Carpet 10' in page.locator('#basis').inner_text()
-    assert toggle('Green')=='—'
-    assert 'Weather only' not in page.locator('#stats').inner_text()
-    print('Mobile green/black',mixed,'black only unavailable')
-    toggle('Green')
+    assert 'Carpet 10' not in basis
+    assert page.locator('#filters button').count()==5
+    assert page.evaluate("new Set([...document.querySelectorAll('#filters button')].map(b=>b.offsetTop)).size===1 && [...document.querySelectorAll('#filters button')].every(b=>b.scrollWidth<=b.clientWidth)")
+    toggle('Carpet')
     toggle('Blue')
-    toggle('Black')
+    score=toggle('Green')
+    assert score.isdigit() and 'Carpet 10' in page.locator('#basis').inner_text()
+    assert 'levels=carpet&' in page.url,page.url
+    page.reload(wait_until='networkidle')
+    assert page.locator('#filters [aria-pressed=true]').all_inner_texts()==['Carpet']
+    page.locator('#trips').click()
+    page.locator('#new').click()
+    page.locator('#label').fill('Carpet test')
+    page.locator('#save').click()
+    toggle('Green')
+    toggle('Carpet')
+    assert 'Carpet 10' not in page.locator('#basis').inner_text()
+    page.locator('#trips').click()
+    page.locator('.record button').filter(has_text='Carpet test').first.click()
+    assert page.locator('#filters [aria-pressed=true]').all_inner_texts()==['Carpet']
+    assert page.locator('#stats strong').inner_text()==score
+    print('PASS 360px Carpet selector, URL reload and saved trip',score)
   b.close()
   sys.exit(0)
  state='fresh'
