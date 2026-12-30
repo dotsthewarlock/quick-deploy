@@ -142,6 +142,21 @@ function monthlyCycle(ms){const d=new Date(ms);let t=Date.UTC(d.getUTCFullYear()
 function softFresh(kind,stamp,now=Date.now()){if(!finite(stamp)||stamp<=0||stamp>now)return false;if(kind==='monthly')return stamp>=monthlyCycle(now)&&now-stamp<=35*SCI_DAY;return now-stamp<=(kind==='weekly'?24:6)*SCI_HOUR}
 function sciAnomaly(saved,date,days,now=Date.now()){const kind=days>=8&&days<=46?'weekly':days>=47&&days<=183?'monthly':null;if(!kind)return null;const x=saved?.[kind];if(!x||!softFresh(kind,x.received,now))return null;const r=x.rows?.[0],i=r?.t.findIndex(start=>kind==='weekly'?date>=start&&daynum(date)-daynum(start)<7:date.slice(0,7)===start.slice(0,7))??-1;if(i<0||!r.a.every(a=>finite(a[i])))return null;return {kind,start:r.t[i],values:r.a.map(a=>a[i])}}
 function sciAdjustment(a,scale=1){if(!a)return 0;const [t,,snow]=a.values;return a.kind==='weekly'?SCI_CLAMP(scale*(-2*t+.2*snow),-10,10):SCI_CLAMP(scale*(-t+.05*snow),-5,5)}
+// Smooth local calendar dates across year boundaries without extrapolating outside coverage.
+export function tripClimate(id,date,days,saved,now=Date.now()){
+ if(id!=='brighton'||days<8||!finite(climateAt(id,date)?.[1]))return null
+ const samples=[]
+ for(let offset=-3;offset<=3;offset++){
+  const d=new Date((daynum(date)+offset)*DAY).toISOString().slice(0,10)
+  const index=climateAt(id,d)?.[1]
+  if(finite(index))samples.push(index)
+ }
+ if(samples.length<4)return null
+ const mean=samples.reduce((a,b)=>a+b,0)/samples.length
+ const anomaly=sciAnomaly(saved,date,days,now)
+ return {value:SCI_CLAMP(mean+sciAdjustment(anomaly))/100,weight:sciWeight(days),
+  source:anomaly?anomaly.kind==='weekly'?'History + weekly forecast':'History + monthly forecast':'Historical average'}
+}
 function sciDay(g,row,saved,scale=1){const {date,days,m}=row;if(days<0||(days<=7&&!finite(m?.score)))return {value:null,kind:'missing',m0:null,m1:null,m2:null};const c=climateAt(g.resort_id,date),h=finite(c?.[1])?c[1]:null,f=days<=16&&finite(m?.score)?m.score:null,a=sciAnomaly(saved,date,days),adj=sciAdjustment(a,scale);let w=f===null?0:h===null?1:sciWeight(days);if(f===null&&h===null)return {value:null,kind:'missing',m0:null,m1:null,m2:null,a,adj:0,w:0,f,h};const m1=w*(f??0)+(1-w)*(h??0),m2=w*(f??0)+(1-w)*SCI_CLAMP((h??0)+adj);const kind=w===1?'forecast':w>0?'blend':a?(a.kind==='weekly'?'weekly':'seasonal'):'history';return {value:SCI_CLAMP(m2),kind,m0:h,m1:SCI_CLAMP(m1),m2:SCI_CLAMP(m2),a,adj:h===null?0:adj,w,f,h}}
 const SCI_LABEL=Object.freeze({forecast:'● Forecast-derived',blend:'◐ Blended estimate',weekly:'◐ Weekly estimate',seasonal:'○ Seasonal estimate',history:'○ Historical only',mixed:'◐ Mixed sources',missing:'— Insufficient evidence'});
 function sciRound(x){return finite(x)?String(Math.round(x/5)*5):'—'}
@@ -215,7 +230,7 @@ export function outlook(id,date,selection,lesson,terrain,pilot=false){
  const q=pilot?{kind:m?'forecast':'missing'}:tripScore({resort_id:id},{date,days,m},terrain,selection)
  const det=saved?.det,w=det&&Date.now()-det.received<12*HOUR?det:null
  const daily=metrics(w,date,tz,pilot?lesson:null),values=w?.members[0][0].filter((x,i)=>finite(x)&&localDay(w.t[i]*1000,tz)===date)||[]
- return {score:finite(q.value)?sciRound(q.value):null,kind:pilot&&daily?'forecast':q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
+ return {climate:pilot?tripClimate(id,date,days,saved):null,score:finite(q.value)?sciRound(q.value):null,kind:pilot&&daily?'forecast':q.kind,mode:q.mode,blocked:q.blocked,reason:q.reason,metrics:daily||m,
  low:values.length?Math.min(...values):null,high:values.length?Math.max(...values):null,
  stamp:daily?w.received:m?saved.ens.received:null}
 }

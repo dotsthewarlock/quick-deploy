@@ -26,6 +26,7 @@ export function session({ops,days,view,recent,chosen,lesson,plan}){
  const predict=!exact&&!!(days||ops?.pre||ops?.beforeHours||awaiting)
  const live=!predict&&!exact
  if(!days&&ops?.ended)return {reason:'Session ended'}
+ if(days>14&&!exact)return {reason:'Terrain unconfirmed'}
  if(!exact&&!ops?.nextLifts)return {reason:'Operations unavailable'}
  const mode=exact?'Scheduled':live?'Live':'Estimate'
  const cuts=items=>new Set((Array.isArray(items)?items:[]).filter(x=>x?.status==='Closed'&&x.name).map(key))

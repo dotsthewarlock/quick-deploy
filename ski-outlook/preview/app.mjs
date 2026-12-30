@@ -1,6 +1,6 @@
 import {snowReport,history as weatherHistory,operations,current as freshAt} from './evidence.mjs?v=190'
-import {assess} from './skiability.mjs?v=191'
-import {remember} from './session.mjs?v=191'
+import {assess} from './skiability.mjs?v=192'
+import {remember} from './session.mjs?v=192'
 const pilot={id:'brighton',reports:'https://ski-outlook-reports.dotsthewarlock.workers.dev/',historyDays:7}
 import {project,conditions,datedPlan} from './prediction.mjs?v=176'
 import {inventory,seats as seatCount,published} from './inventory.mjs?v=174'
@@ -12,7 +12,7 @@ const labelFor=k=>k==='DoubleBlack'?'Double':k,types={chair:'Chairlift',express:
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=t=>'<svg aria-hidden="true"><use href="#ski-'+t+'"/></svg>';
 const dot=t=>t==='Carpet'?icon('carpet'):'<i class="'+t+'" role="img" aria-label="'+t+'"></i>';
-import {RES,validDate,localDay,daynum,update,outlook,sessionWeather} from './engine.mjs?v=190'
+import {RES,validDate,localDay,daynum,update,outlook,sessionWeather} from './engine.mjs?v=192'
 const params=url.searchParams, sheet=document.querySelector('dialog'),nav=document.querySelector('nav')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function put(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
@@ -250,19 +250,21 @@ function paint(){
   if(!enabled)return base
   const days=daynum(d)-daynum(current)
   const {w,anchor,tz,wet,stop}=sessionWeather(id,d,lesson,at)
-  const hist=days>=0&&days<=14?weatherHistory(w,anchor,at,tz,wet,stop):null
-  const result=assess({plan:datedPlan(data,feed,d,at),lesson,snow,hist,ops,recent,metrics:base.metrics,view:v,days,chosen:[...chosen]})
+  const hist=days>=0&&days<=15?weatherHistory(w,anchor,at,tz,wet,stop):null
+  const result=assess({climate:base.climate,plan:datedPlan(data,feed,d,at),lesson,snow,hist,ops,recent,metrics:base.metrics,view:v,days,chosen:[...chosen]})
   return {...base,...result,hist}
  }
  const nextSession=enabled&&rolling&&day===current&&ops?.ended
  const target=nextSession?add(current,1):day
+ const extended=enabled&&daynum(target)-daynum(current)>=8
+ const distant=enabled&&daynum(target)-daynum(current)>14
  const view=terrainFor(target),q=scoreFor(target,view),m=q.metrics
  ;[...$('days').children].forEach((b,i)=>{
   const result=dates[i]===day?q:scoreFor(dates[i])
-  b.lastChild.textContent=result.blocked&&!enabled?'—':result.score?(result.mode==='Estimate'||result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
+  b.lastChild.textContent=result.index!=null?'Cond '+result.index:result.blocked&&!enabled?'—':result.score?(result.mode==='Estimate'||result.mode==='Estimated'||result.kind!=='forecast'?'~':'')+result.score:''
  })
  const stat=(label,v)=>v?'<div>'+v+'<small>'+label+'</small></div>':''
- const score=enabled?'<div><strong>'+(q.score??'—')+'</strong><small>'+q.mode+'</small></div>':q.blocked?'<div><strong>—</strong><small>Unavailable</small></div>':q.score?'<div><strong>'+q.score+'</strong><small>'+(q.mode||{forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
+ const score=enabled?'<div><strong>'+(q.score??q.index??'—')+'</strong><small>'+q.mode+'</small></div>':q.blocked?'<div><strong>—</strong><small>Unavailable</small></div>':q.score?'<div><strong>'+q.score+'</strong><small>'+(q.mode||{forecast:'Outlook',history:'Historical',weekly:'Weekly',seasonal:'Seasonal',blend:'Blended'}[q.kind]||'Score')+'</small></div>':''
  $('stats').innerHTML=score+stat('High',number(q.high,'°C'))+stat('Snow',number(m?.snow,' cm'))+stat('Gusts',number(m?.gust,' km/h'))||'<span class="hint">'+(entry?.loading?'Checking forecast…':q.reason?esc(q.reason):'Forecast unavailable for '+fmt(day))+'</span>'
  $('overview').textContent=future?fmt(day)+(operating?' · Operations below are for today':' · '+(q.kind==='history'?'Historical outlook':'Weather outlook')):live?(state.note||'Awaiting today’s report').replace(/(\d+) open/,(_,n)=>n+' '+(n==='1'?'lift':'lifts')+' open'):requests.has(id)?'Checking lift report…':'No current lift report'
  if(q.blocked&&!future)$('overview').textContent=q.reason.split(' · ')[0]
@@ -286,25 +288,30 @@ function paint(){
     const names=next?.filter(r=>r.expected&&r.possible.some(t=>chosen.has(t.level))).map(r=>r.l.shortName)
     headline=next?'Expected tomorrow · '+(names.join(', ')||'No matching lifts verified'):'Tomorrow · Lift outlook unavailable'
    }
-   $('overview').textContent=headline+(operating?' · Operations below are for today':'')
+   $('overview').textContent=headline+(q.index!=null?' · Conditions outlook only':operating&&!distant?' · Operations below are for today':'')
   }
  }
- $('conditions').textContent=tab==='weather'?conditions(feed,state):''
+ $('conditions').textContent=tab==='weather'&&!extended?conditions(feed,state):''
  $('head').innerHTML='';$('notice').innerHTML=''
+ if(distant&&operating){
+  $('list').innerHTML='<p>'+fmt(target)+' · '+(q.blocked?esc(q.reason):q.terrain?'Scheduled terrain summarized above':'No confirmed '+(tab==='lifts'?'lift':'trail')+' schedule')+'</p>'
+  return
+ }
  if(tab==='weather'){
   $('notice').textContent=q.stamp?'Forecast retrieved '+local(q.stamp)+' local':''
   const rows=[['Low / high',[number(q.low,'°C'),number(q.high,'°C')].filter(Boolean).join(' / ')],['Snowfall',number(m?.snow,' cm')],['Previous 72h snow',number(m?.snow72,' cm')],['Peak gusts',number(m?.gust,' km/h')],['Rain',number(m?.rain,' mm')],['Snowmaking window',number(m?.making,' h')]]
   if(enabled){
-   const h=q.hist
+   const h=extended?null:q.hist
+   if(q.index!=null)rows.push(['Conditions outlook',q.index+' / 100'])
    const cm=x=>x==null?'—':x+' cm'
-   if(snow){
+   if(snow&&!extended){
     rows.push(['Reported base',cm(snow.base)],['Snow · 24h / 48h / 7d',snow.totals.map(x=>x??'—').join(' / ')+' cm'],['Snow report · local',fmt(localDay(snow.observedAt,RES[id].tz))+' '+local(snow.observedAt)])
    }
    if(h)rows.push(['Model history',h.hours+' h past · '+h.forecastHours+' h forecast'],['Weighted thaw · '+(h.hours+h.forecastHours)+'h',number(h.thaw+h.projectedThaw,' °C·h')],['Overnight freeze',h.freeze+' h'],['Overnight snowmaking potential',number(h.possibleMaking,' h')])
    if(q.signals)rows.push(['Trail fit · 75%',Math.round(q.terrain.runFit*100)+'%'],['Lift fit · 25%',q.terrain.liftFit==null?'—':Math.round(q.terrain.liftFit*100)+'%'])
    if(q.quality)rows.push(['Conditions · terrain',Math.round(q.quality.value*100)+' · '+Math.round(q.terrain.value*100)])
   }
-  $('list').innerHTML='<h2>'+fmt(target)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m?'':'<p>'+(entry?.loading?'Checking forecast…':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
+  $('list').innerHTML='<h2>'+fmt(target)+'<span>'+esc(name(id))+'</span></h2>'+rows.filter(r=>r[1]).map(([l,v])=>'<div class="stat">'+l+'<b>'+v+'</b></div>').join('')+(m||extended&&q.blocked?'':'<p>'+(entry?.loading?'Checking forecast…':q.climate?'Based on nearby calendar dates in prior years. Daily weather unavailable.':q.kind==='history'?'Historical score only. Daily weather is outside the forecast window.':'No daily forecast available.')+'</p>')
   return
  }
  if(!data){$('list').innerHTML='<p>'+(requests.has(id)?'Checking report…':'Lift inventory unavailable')+'</p>';return}

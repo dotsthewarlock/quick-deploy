@@ -91,6 +91,21 @@ with sync_playwright() as p:
     assert page.locator('#filters [aria-pressed=true]').all_inner_texts()==['Carpet']
     assert page.locator('#stats strong').inner_text()==score
     print('PASS 360px Carpet selector, URL reload and saved trip',score)
+  page.goto(base+'preview/?resort=brighton&levels=green,blue&tab=weather&dates=2027-02-13,2027-02-20,2027-02-27',wait_until='networkidle')
+  for i,index in enumerate(['81','71','69']):
+   chip=page.locator('#days button').nth(i)
+   chip.click()
+   assert 'Cond '+index in chip.inner_text()
+   assert page.locator('#stats strong').inner_text()==index
+   assert 'Conditions outlook only' in page.locator('#overview').inner_text()
+   assert 'Low confidence' in page.locator('#basis').inner_text()
+   assert not page.locator('#conditions').inner_text()
+   assert 'Reported base' not in page.locator('#list').inner_text()
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  page.get_by_role('button',name='Lifts',exact=True).or_(page.get_by_role('tab',name='Lifts',exact=True)).first.click()
+  assert 'No confirmed lift schedule' in page.locator('#list').inner_text()
+  assert not errors,errors
+  print('PASS 360px February 13/20/27 conditions and future lift presentation')
   b.close()
   sys.exit(0)
  state='fresh'

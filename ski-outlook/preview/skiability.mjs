@@ -1,4 +1,4 @@
-import {session} from './session.mjs?v=191'
+import {session} from './session.mjs?v=192'
 import {recentSnow} from './evidence.mjs?v=190'
 
 // Pilot parameters. Relative indices, not physical snow-depth or probability estimates.
@@ -66,17 +66,27 @@ export function assess(input){
  const e=session(input)
  if(e.closed)return {mode:'Closed',score:'0',blocked:true,reason:e.reason,confidence:'High'}
  const q=quality(input)
- if(e.reason||days<0||days>14||![q.parts.surface,q.parts.base,q.parts.recovery].some(Number.isFinite))
+ const climate=days>=8?input.climate:null
+ const daily=[q.parts.surface,q.parts.base,q.parts.recovery].some(Number.isFinite)
+ if(climate){
+  const weight=input.metrics&&daily?climate.weight:0
+  q.value=weight*q.value+(1-weight)*climate.value
+  q.source=(weight?'Daily forecast + ':'')+climate.source
+  if(e.reason)return {mode:'Conditions',score:null,index:Math.round(q.value*100),confidence:'Low',
+   reason:[input.view?.notice,q.source,e.reason].filter(Boolean).join(' · ')}
+ }
+ if(e.reason||days<0||!climate&&(days>14||!daily))
   return {mode:'Unavailable',score:null,reason:e.reason||'Conditions unavailable',confidence:'Insufficient'}
  const terrain=suitability(e,chosen)
  const score=String(Math.round(20*q.value*terrain.value)*5)
  const signals=confidence(e,q,input)
- const reason=[e.notice,e.mode==='Estimate'?(e.runs.some(t=>t.physical||t.weight===.5)?
+ if(climate)signals.weather='Low'
+ const reason=[q.source,e.notice,e.mode==='Estimate'?(e.runs.some(t=>t.physical||t.weight===.5)?
   'Includes mapped terrain · opening unconfirmed':'Based on recent terrain'):null,
   terrain.names.length?(e.mode==='Live'?'Serving ':'Expected ')+terrain.names.join(', '):'No matching lift verified',
   terrain.runFit<.5?'Limited trail choice':null,!days&&snow?.surface,
   days<=3&&snow?.base!=null?snow.base+' cm base':null,
-  hist?.refreeze?'Refreeze risk':hist?.thaw>=48?'Sustained thaw':null,
-  q.parts.comfort!=null&&q.parts.comfort<.8?'Weather exposure':null,q.used<.99?'Incomplete conditions':null]
+  climate?null:hist?.refreeze?'Refreeze risk':hist?.thaw>=48?'Sustained thaw':null,
+  !climate&&q.parts.comfort!=null&&q.parts.comfort<.8?'Weather exposure':null,!climate&&q.used<.99?'Incomplete conditions':null]
  return {score,mode:e.mode,signals,quality:q,terrain,reason:reason.filter(Boolean).join(' · ')}
 }

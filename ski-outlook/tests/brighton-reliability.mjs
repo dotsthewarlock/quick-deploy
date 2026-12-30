@@ -126,3 +126,32 @@ assert(priority(item,new Set(['Carpet'])).recommended)
 assert(!priority(item,new Set(['Green'])).recommended)
 assert.equal(named.level,'Green')
 console.log('PASS independent Carpet, Green, default exclusion, shared route dedup, priority and 75/25')
+
+import {tripClimate} from '../preview/engine.mjs'
+const origin=Date.parse('2026-12-29T17:44Z')
+const climateFor=(days,saved)=>tripClimate('brighton',new Date(origin+days*86400000).toISOString().slice(0,10),days,saved,origin)
+assert.equal(climateFor(7),null)
+assert.equal(tripClimate('stowe','2027-02-13',46),null)
+assert.ok(tripClimate('brighton','2027-01-01',30))
+for(const [days,w] of [[8,1-.75/7],[14,.25],[15,.125],[16,0]])assert.equal(climateFor(days).weight,w)
+for(const [days,index] of [[46,81],[53,71],[60,69]]){
+ const climate=climateFor(days)
+ const request={...input,days,climate}
+ const result=assess(request)
+ console.log('February',days,result.index,result.reason)
+ assert.equal(result.index,index)
+ assert.equal(result.score,null)
+ assert.equal(result.confidence,'Low')
+ assert.equal(assess({...request,plan:{operations:{status:'Closed'}}}).score,'0')
+ assert.equal(assess({...request,view:{scheduled:true,counts:[{k:'Blue',n:0,total:3}]}}).score,'0')
+ const scheduled=assess({...request,view:{scheduled:true,counts:[{k:'Blue',n:2,total:3}],notice:'Reduced operations'}})
+ assert.match(scheduled.reason,/Reduced operations/)
+ assert.equal(scheduled.score,String(Math.round(20*climate.value*scheduled.terrain.value)*5))
+}
+for(const [days,kind,start,limit] of [[46,'weekly','2027-02-08',10],[53,'monthly','2027-02-01',5]]){
+ const row={received:origin,rows:[{t:[start],a:[[20],[0],[0]]}]}
+ const plain=climateFor(days)
+ assert.ok(Math.abs(plain.value-climateFor(days,{[kind]:row}).value-limit/100)<1e-9)
+ assert.deepEqual(climateFor(days,{[kind]:{...row,received:origin-40*86400000}}),plain)
+}
+console.log('PASS Brighton climate fallback, seasonal bounds, schedules and closures')
