@@ -35,12 +35,17 @@ function select(date,kind,max,deals,by,dir){
 }
 function dimensions(cm){return cm.join(' × ')+' cm · '+cm.map(x=>+(x/2.54).toFixed(1)).join(' × ')+'″'}
 document.querySelector('main').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true)
+document.addEventListener('click',event=>{
+ const open=document.querySelector('main details[open]')
+ if(!open||event.target.closest('a[href],summary'))return
+ open.open=false
+})
 function row(p){
  const picture=`<img src="${p.image}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#${p.kind}"/></svg>`
  const drawer=p.kind==='drawer', article=p.url.slice(-9,-1).replace(/(...)(...)(..)/,'$1.$2.$3')
  const money='$'+(Number.isInteger(p.cost)?p.cost:p.cost.toFixed(2))
  const outside=p.second?'Drawer 1':drawer&&!p.note?'Each drawer':'Outside'
- return `<details><summary class="grid"><span class="name"><span class="thumb">${picture}</span><span>${p.name}<small>${p.variant}</small></span></span>
+ return `<details name="products"><summary class="grid"><span class="name"><span class="thumb">${picture}</span><span>${p.name}<small>${p.variant}</small></span></span>
  <span>${p.fit}″</span><span class="vol">${p.estimated?'≈':''}${Math.round(p.litres)} L<small>${p.unit.toFixed(1)}¢/L</small></span><span class="price">${p.sale?'<mark>'+money+'</mark>':money}</span></summary>
  <div class="info"><div class="photo">${picture}</div><b>${drawer?'Drawer pair':'Container'} · ${article}</b>
  ${p.sale?'<p>Regular $'+p.price+' · Sale Dec 3, 2026 – Jan 6, 2027, while supplies last.</p>':''}
