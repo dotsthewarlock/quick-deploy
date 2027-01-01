@@ -66,14 +66,53 @@ function render(){
  if($('reset'))$('reset').onclick=clearFilters
  document.querySelector('main').innerHTML=rows.map(row).join('')||'<p>No matches. Try a different category or clearance.</p>'
  document.querySelectorAll('summary').forEach((s,i)=>s.setAttribute('aria-label',(rows[i].kind==='bin'?'Container':'Drawer pair')+', '+s.innerText.replaceAll('\n',' ')))
+ syncBack()
 }
 function clearFilters(){$('limit').value='';$('deals').checked=false;render()}
 $('clear').onclick=clearFilters
 const panels={sort:'sorting',filter:'filters'}
 function toggle(id){for(const [k,v] of Object.entries(panels)){const show=k===id&&$(v).hidden;$(v).hidden=!show;$(k).setAttribute('aria-expanded',String(show))}}
-for(const id of Object.keys(panels))$(id).onclick=()=>toggle(id)
-document.onkeydown=e=>{if(e.key==='Escape')toggle()}
-document.querySelectorAll('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();toggle()})
+// One temporary history entry for the visible panel or product.
+const openRow=()=>document.querySelector('main details[open]')
+let closing=false
+function syncBack(){
+ if(closing)return
+ const panel=Object.keys(panels).find(k=>!$(panels[k]).hidden)
+ const view=panel||openRow()?.querySelector('a').href
+ const current=history.state?.underbed
+ if(view&&view!==current){
+  history.scrollRestoration='manual'
+  if(current)history.replaceState({underbed:view},'')
+  else history.pushState({underbed:view},'')
+ }else if(!view&&current){
+  closing=true
+  history.back()
+ }
+}
+function dismiss(){
+ toggle()
+ const row=openRow()
+ if(row)row.open=false
+}
+window.addEventListener('popstate',e=>{
+ if(closing){closing=false;syncBack();return}
+ dismiss()
+ const view=e.state?.underbed
+ if(view && Object.hasOwn(panels,view))toggle(view)
+ else if(view){
+  const link=Array.from(document.querySelectorAll('main details a')).find(a=>a.href===view)
+  if(link)link.closest('details').open=true
+  else syncBack()
+ }
+})
+document.querySelector('main').addEventListener('toggle',e=>{
+ if(e.target.open)toggle()
+ syncBack()
+},true)
+for(const id of Object.keys(panels))$(id).onclick=()=>{toggle(id);syncBack()}
+document.onkeydown=e=>{if(e.key==='Escape'){dismiss();syncBack()}}
+document.querySelectorAll('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();toggle();syncBack()})
 for(const id of ['by','dir','kind','limit','deals'])$(id).oninput=render
 document.onvisibilitychange=()=>{if(!document.hidden&&date!==today())render()}
+if(history.state?.underbed)history.replaceState(null,'')
 render()</script></html>
